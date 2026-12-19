@@ -7,6 +7,8 @@ import json
 import time
 from datetime import datetime
 
+import requests
+
 import config
 import db
 
@@ -36,7 +38,10 @@ def telecharger_production(pays):
             },
             # La clé passe dans un en-tête et pas dans l'adresse : elle ne peut donc pas
             # apparaître dans un message d'erreur ni dans le journal.
-            en_tetes={"X-Api-Key": config.EIA_API_KEY},
+            # Le pare-feu de l'EIA refuse notre User-Agent personnalisé (erreur 403) : nous
+            # gardons donc ici celui de la bibliothèque, "python-requests/version".
+            en_tetes={"X-Api-Key": config.EIA_API_KEY,
+                      "User-Agent": requests.utils.default_user_agent()},
         ).json()["response"]
         total = int(reponse["total"])
         if not reponse["data"]:

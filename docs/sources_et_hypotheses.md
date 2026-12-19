@@ -47,9 +47,9 @@ Trois cas particuliers :
 
 ### 2.2 EIA
 
-- **Route prévue :** `https://api.eia.gov/v2/international/data/` avec `productId=57` (brut et condensats), `activityId=1` (production), l'unité `TBPD` (milliers de barils par jour) et une fréquence annuelle.
-- **Clé gratuite obligatoire :** sans clé, l'API répond 403. Le script l'envoie dans l'en-tête `X-Api-Key`, pour qu'elle n'apparaisse jamais dans une adresse. L'appel complet reste à tester avec notre clé.
-- **Comment la couverture a été vérifiée :** avec le fichier public `https://www.eia.gov/opendata/bulk/INTL.zip` (17 Mo), qui contient la série `INTL.57-1-{ISO3}-TBPD.A` de chaque pays.
+- **Route :** `https://api.eia.gov/v2/international/data/` avec `productId=57` (brut et condensats), `activityId=1` (production), l'unité `TBPD` (milliers de barils par jour) et une fréquence annuelle.
+- **Clé gratuite obligatoire :** sans clé, l'API répond 403. Le script l'envoie dans l'en-tête `X-Api-Key`, pour qu'elle n'apparaisse jamais dans une adresse. Le pare-feu de l'EIA refuse les `User-Agent` personnalisés : le script garde celui de `python-requests`.
+- **Vérification :** les valeurs reçues par l'API sont identiques à celles du fichier public `https://www.eia.gov/opendata/bulk/INTL.zip` (17 Mo), qui contient la série `INTL.57-1-{ISO3}-TBPD.A` de chaque pays.
 - **Limite :** 5 000 lignes au maximum par réponse, d'où une pagination.
 
 ### 2.3 Prix du Brent
@@ -83,7 +83,7 @@ Les critères de décision sont fixés ici, **avant** de calculer les résultats
 ### H1 : la croissance des producteurs suit le prix du Brent
 
 - **Variables :** variation annuelle du Brent moyen (%), croissance annuelle du PIB (%).
-- **Échantillon :** 2000-2025, pour les producteurs ayant au moins 20 ans de production et de croissance connues, soit 14 pays. Le Ghana, le Niger, le Sénégal et le Soudan du Sud ont trop peu d'années.
+- **Échantillon :** 2000-2025, pour les producteurs ayant au moins 20 ans de croissance connue et de production au-dessus du seuil de 10 000 barils/jour, soit 14 pays. Le Ghana, le Niger, le Sénégal et le Soudan du Sud ont trop peu d'années.
 - **Méthode :**
   1. corrélations de Pearson et de Spearman par pays, sans décalage puis avec un an de décalage ;
   2. même calcul sur la croissance moyenne des producteurs, puis sur celle de 34 non-producteurs (sans Djibouti ni l'Érythrée, qui n'ont que 12 années) ;

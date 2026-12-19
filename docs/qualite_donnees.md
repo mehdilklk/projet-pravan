@@ -13,14 +13,15 @@ Contrôles faits le 19/12/2026 avec les requêtes de `database/controles.sql`, l
 | PNUD, IDH | `mesure` | 1 723 | 54 | 1990-2025 |
 | Brent, prix quotidien | `prix_brent` | 9 152 | sans objet | 20/05/1987 - 15/12/2026 |
 | Wikipédia, production, réserves et OPEP | `scraping_wikipedia` | 53 | 27 | photo du jour |
-| EIA, production de brut | `production` | **à collecter** | | |
+| EIA, production de brut | `production` | 1 563 | 54 | 1973-2025 |
 
 ## 2. Ce qui est vérifié
 
-- **Aucune perte à l'enregistrement :** les valeurs de la Banque mondiale en base sont identiques à celles d'un second téléchargement. Pour l'IDH, 1 723 valeurs et 221 cases vides font bien 54 pays × 36 années.
+- **Aucune perte à l'enregistrement :** les valeurs de la Banque mondiale en base sont identiques à celles d'un second téléchargement. Pour l'IDH, 1 723 valeurs et 221 cases vides font bien 54 pays × 36 années. Les 1 563 valeurs de production reçues par l'API de l'EIA sont identiques à celles de son fichier public (`INTL.zip`).
 - **Aucune valeur impossible :** IDH entre 0 et 1, rente entre 0 et 100 %, PIB par habitant positif.
 - **Aucun doublon :** les clés uniques de la base les empêchent, et relancer la collecte ne change pas le nombre de lignes.
-- **Échantillons prévus confirmés :** H2 dispose bien de 53 pays pour le niveau d'IDH, 47 pour la progression et 51 pour la comparaison à revenu égal.
+- **Classement des pays confirmé :** la règle des 10 000 barils par jour, recalculée sur la base, redonne le statut des 54 pays. Seul le Soudan du Sud diffère, car c'est notre exception.
+- **Échantillons prévus confirmés :** H1 dispose bien de 14 producteurs ayant au moins 20 ans de croissance et de production au-dessus du seuil. H2 dispose bien de 53 pays pour le niveau d'IDH, 47 pour la progression et 51 pour la comparaison à revenu égal.
 
 ## 3. Ce qui manque ou demande de la prudence
 
@@ -33,6 +34,8 @@ Contrôles faits le 19/12/2026 avec les requêtes de `database/controles.sql`, l
 | L'IDH de la Centrafrique manque en 2009 et en 2022. | Aucun effet : H2 utilise 2000 et 2021. |
 | Le Brent a des jours manquants de 1993 à 2006 (127 jours cotés en 1995, 194 en 2001, contre environ 250). Le fichier officiel de l'EIA a les mêmes trous. | Effet négligeable : depuis 1999, nos moyennes annuelles s'écartent de 1,4 % au plus de celles publiées par l'EIA. |
 | Les années 1987 et 2026 du Brent sont incomplètes. | Non utilisées comme moyennes annuelles. |
+| La production de 33 pays ne commence qu'en 2004 dans l'API, dont celle du Niger et du Sénégal. Celle du Tchad commence en 2003, celle du Soudan du Sud en 2012. | Pour H3, une année sans ligne est comptée comme une production nulle. |
+| La production affichée par Wikipédia vient elle-même de l'EIA. | La proximité entre les deux contrôle notre scraping, pas la donnée elle-même. |
 | Sur Wikipédia, la case « U.S. EIA » du Sénégal est vide dans le tableau des réserves. | Pas de réserves pour le Sénégal. Nous n'inventons pas de valeur. |
 | La production du Maroc est notée « < 0.1 ». | Texte gardé, valeur laissée vide. |
 
