@@ -34,7 +34,7 @@ Contrôles faits le 19/12/2026 avec les requêtes de `database/controles.sql`, l
 | L'IDH de la Centrafrique manque en 2009 et en 2022. | Aucun effet : H2 utilise 2000 et 2021. |
 | Le Brent a des jours manquants de 1993 à 2006 (127 jours cotés en 1995, 194 en 2001, contre environ 250). Le fichier officiel de l'EIA a les mêmes trous. | Effet négligeable : depuis 1999, nos moyennes annuelles s'écartent de 1,4 % au plus de celles publiées par l'EIA. |
 | Les années 1987 et 2026 du Brent sont incomplètes. | Non utilisées comme moyennes annuelles. |
-| La production de 33 pays ne commence qu'en 2004 dans l'API, dont celle du Niger et du Sénégal. Celle du Tchad commence en 2003, celle du Soudan du Sud en 2012. | Pour H3, une année sans ligne est comptée comme une production nulle. |
+| La production de 33 pays ne commence qu'en 2004 dans l'API, dont celle du Niger et du Sénégal. Celle du Tchad commence en 2003, celle du Soudan du Sud en 2012. | Pour H3, une année sans ligne est comptée comme une production nulle (voir la partie 6). |
 | La production affichée par Wikipédia vient elle-même de l'EIA. | La proximité entre les deux contrôle notre scraping, pas la donnée elle-même. |
 | Sur Wikipédia, la case « U.S. EIA » du Sénégal est vide dans le tableau des réserves. | Pas de réserves pour le Sénégal. Nous n'inventons pas de valeur. |
 | La production du Maroc est notée « < 0.1 ». | Texte gardé, valeur laissée vide. |
@@ -58,3 +58,15 @@ Elles pèsent lourd dans une corrélation de Pearson. C'est pourquoi H1 utilise 
 Nous avons comparé ses deux API. Elles couvrent exactement les mêmes pays et les mêmes années, et la rente pétrolière est la même. Mais la croissance et le PIB par habitant diffèrent pour certains pays : pour la Guinée en 2009, l'API v2 donne +4,79 % et Data360 -1,12 %. L'API v2 a été mise à jour le 16/12/2026, alors que Data360 sert une version plus ancienne.
 
 Le script utilise donc l'API v2. Si elle est en panne, Data360 complète les valeurs absentes sans remplacer celles qui sont déjà en base. La colonne `source` indique l'origine de chaque valeur.
+
+## 6. Choix pour H3 : les années de production absentes comptent comme nulles
+
+L'API de l'EIA ne donne aucune ligne pour le Tchad de 2000 à 2002, ni pour le Niger et le Sénégal de 2000 à 2003. Nous comptons ces années comme une production nulle, pour trois raisons :
+
+1. **Une autre source le confirme.** La Banque mondiale donne, pour ces mêmes pays et ces mêmes années, une rente pétrolière de 0 % du PIB (0,001 % au plus, pour le Sénégal en 2000).
+2. **La suite de la série le confirme.** Les premières lignes du Niger et du Sénégal, à partir de 2004, valent zéro. La production commence en 2011 au Niger et en 2024 au Sénégal. Au Tchad, elle démarre en 2003, avec la première ligne.
+3. **Ignorer ces années fausserait le calcul.** La moyenne 2000-2002 des nouveaux producteurs ne reposerait plus que sur le Ghana.
+
+Pour les 35 non-producteurs concernés, la rente de ces années ne dépasse pas 0,1 % du PIB : l'effet sur le total africain est négligeable.
+
+**Exception, le Soudan du Sud.** Son absence avant 2012 ne veut pas dire que sa production était nulle : l'EIA la comptait dans celle du Soudan. La part des historiques reste juste, car les deux pays sont dans ce groupe. Mais, dans le tableau par pays, nous réunissons les deux Soudans. Sinon, le Soudan semblerait perdre presque toute sa production en un an.

@@ -78,7 +78,7 @@ Trois cas particuliers :
 
 ## 3. Hypothèses et méthodes
 
-Les critères de décision sont fixés ici, **avant** de calculer les résultats. Le seuil de signification est de 5 % (p < 0,05).
+Les critères de décision sont fixés ici, **avant** de calculer les résultats. Le seuil de signification est de 5 % (p < 0,05). Quand les coefficients de Pearson et de Spearman sont tous les deux calculés, c'est **Spearman qui décide**, car il résiste mieux aux valeurs extrêmes.
 
 ### H1 : la croissance des producteurs suit le prix du Brent
 
@@ -88,7 +88,8 @@ Les critères de décision sont fixés ici, **avant** de calculer les résultats
   1. corrélations de Pearson et de Spearman par pays, sans décalage puis avec un an de décalage ;
   2. même calcul sur la croissance moyenne des producteurs, puis sur celle de 34 non-producteurs (sans Djibouti ni l'Érythrée, qui n'ont que 12 années) ;
   3. régression linéaire simple croissance ~ variation du Brent.
-- **Confirmée si** la corrélation moyenne des producteurs est positive et significative, si elle est plus forte que celle des non-producteurs et si elle est significative dans plus de la moitié des 14 pays. **Nuancée** si une partie seulement est vraie, **rejetée** si rien ne l'est.
+- **Confirmée si** la corrélation moyenne des producteurs est positive et significative, si elle est plus forte que celle des non-producteurs et si elle est significative dans plus de la moitié des 14 pays. **Nuancée** si une partie seulement est vraie, **rejetée** si rien ne l'est. Ces trois conditions sont examinées pour chaque décalage, et nous retenons celui où la corrélation des producteurs est la plus forte.
+- **Vérification :** le calcul est refait sans la Libye, puis sans l'année 2020, pour voir si le résultat dépend de ces cas extrêmes.
 - **Graphiques :** deux courbes superposées (Brent et croissance), nuage de points avec droite de régression.
 - **Limites :** la guerre civile en Libye donne des valeurs extrêmes (-50 % en 2011, +87 % en 2012), d'où l'usage de Spearman. Les crises mondiales comme celle de 2020 font baisser à la fois le Brent et la croissance. Avec autant de tests, quelques-uns peuvent être significatifs par hasard.
 
@@ -98,7 +99,7 @@ Les critères de décision sont fixés ici, **avant** de calculer les résultats
 - **Échantillon :** 53 pays pour le niveau d'IDH, 47 pour la progression, 51 pour la comparaison à revenu égal.
 - **Méthode :**
   1. corrélation entre la rente et l'IDH, puis entre la rente et la progression de l'IDH ;
-  2. comparaison à revenu égal : une régression donne l'IDH attendu pour le PIB par habitant de chaque pays, puis on regarde si les pays à forte rente sont au-dessus ou au-dessous.
+  2. comparaison à revenu égal : une régression donne l'IDH attendu pour le PIB par habitant de chaque pays, puis on regarde si les pays à forte rente sont au-dessus ou au-dessous. La régression porte sur le logarithme du PIB par habitant, car 1 000 dollars de plus comptent beaucoup pour un pays pauvre et peu pour un pays riche. Un pays est « à forte rente » si sa rente moyenne atteint 10 % du PIB, soit 9 pays (8 ont un PIB par habitant connu). Le test de Mann-Whitney compare leurs écarts à ceux des autres pays.
 - **Confirmée si** la rente n'est pas liée positivement à l'IDH et si les pays à forte rente ont un IDH significativement inférieur à celui attendu pour leur revenu. **Nuancée** si une seule condition est vraie, **rejetée** si aucune ne l'est.
 - **Graphiques :** nuage de points étiqueté (rente et IDH), barres classées par écart à l'IDH attendu.
 - **Limites :** l'analyse s'arrête en 2021, comme la rente. L'IDH contient déjà le revenu par habitant, ce qui lie en partie les deux mesures. Ne pas trouver de lien ne prouve pas qu'il n'existe pas.
@@ -110,10 +111,14 @@ Les critères de décision sont fixés ici, **avant** de calculer les résultats
 - **Méthode :**
   1. part de chaque groupe dans la production africaine, en comparant les moyennes 2000-2002 et 2023-2025 pour ne pas dépendre d'une seule année ;
   2. taux de croissance annuel moyen par pays ;
-  3. variation en volume de chaque groupe, pour savoir si les parts bougent parce que les nouveaux montent ou parce que les anciens baissent.
+  3. séparation des deux effets, la baisse des historiques et la hausse des nouveaux :
+     - en volume : combien de barils chaque groupe a gagnés ou perdus ;
+     - en points de part : on fait varier un seul groupe à la fois, les autres restant à leur niveau de départ. Comme le résultat dépend de l'ordre choisi, on calcule tous les ordres possibles et on prend la moyenne ;
+  4. même calcul depuis le sommet des historiques (la période de trois ans où leur production est la plus forte), en complément.
 - **Confirmée si** la part des historiques baisse et si la hausse des nouveaux explique la plus grande partie de cette baisse. **Nuancée** si la baisse vient surtout du recul des historiques, **rejetée** si leur part ne baisse pas.
 - **Graphiques :** aires empilées par groupe, tableau des évolutions par pays.
 - **Premier constat, fait en vérifiant les données :** la part des nouveaux passe de 0,1 % en 2000 à 7,3 % en 2025. Le mouvement existe, mais il reste limité.
+- **Années absentes :** elles comptent comme une production nulle, et les deux Soudans sont réunis dans le tableau par pays (justification dans `docs/qualite_donnees.md`, partie 6).
 - **Limites :** quatre nouveaux producteurs seulement, dont le Sénégal qui n'a que deux années de production. Les réserves lues sur Wikipédia compléteront l'analyse : l'Ouganda a par exemple 2 500 millions de barils de réserves et aucune production.
 
 ## 4. Ce que les données ne permettent pas
