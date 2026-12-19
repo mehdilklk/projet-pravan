@@ -34,7 +34,7 @@ Trois cas particuliers :
 
 - **API v2 :** `https://api.worldbank.org/v2/country/{ISO3}/indicator/{code}?format=json&per_page=…&page=…`
 - **API Data360 :** `https://data360api.worldbank.org/data360/data?DATABASE_ID=WB_WDI&INDICATOR=WB_WDI_NY_GDP_PETR_RT_ZS&REF_AREA=DZA&skip=0`
-- **État constaté :** l'API v2 décrit bien les indicateurs, mais toutes ses requêtes de données renvoient une erreur 502. Data360, l'autre API officielle de la Banque mondiale, répond avec les mêmes indicateurs.
+- **Choix :** l'API v2 est la source principale. Elle a été en panne pendant une partie du projet (erreur 502), donc Data360, l'autre API officielle de la Banque mondiale, sert de secours. Data360 couvre les mêmes pays et années, mais avec une version moins récente des données (voir `docs/qualite_donnees.md`).
 
 | Code | Contenu | Usage |
 |---|---|---|
@@ -48,7 +48,7 @@ Trois cas particuliers :
 ### 2.2 EIA
 
 - **Route prévue :** `https://api.eia.gov/v2/international/data/` avec `productId=57` (brut et condensats), `activityId=1` (production), l'unité `TBPD` (milliers de barils par jour) et une fréquence annuelle.
-- **Clé gratuite obligatoire :** sans clé, l'API répond 403. L'appel exact reste donc à tester avec notre clé.
+- **Clé gratuite obligatoire :** sans clé, l'API répond 403. Le script l'envoie dans l'en-tête `X-Api-Key`, pour qu'elle n'apparaisse jamais dans une adresse. L'appel complet reste à tester avec notre clé.
 - **Comment la couverture a été vérifiée :** avec le fichier public `https://www.eia.gov/opendata/bulk/INTL.zip` (17 Mo), qui contient la série `INTL.57-1-{ISO3}-TBPD.A` de chaque pays.
 - **Limite :** 5 000 lignes au maximum par réponse, d'où une pagination.
 
@@ -56,7 +56,7 @@ Trois cas particuliers :
 
 - **Fichier :** `https://raw.githubusercontent.com/datasets/oil-prices/main/data/brent-daily.csv` (colonnes `Date`, `Price`, en dollars par baril).
 - **Contrôle :** les 9 152 prix sont identiques à ceux du fichier Excel officiel de l'EIA (`RBRTEd.xls`). Nous utilisons le CSV car il se lit sans bibliothèque supplémentaire.
-- **Limite :** l'année 1987 est incomplète, et 2026 n'est pas terminée. Les moyennes annuelles utilisables vont de 1988 à 2025.
+- **Limite :** l'année 1987 est incomplète, et 2026 n'est pas terminée. Les moyennes annuelles utilisables vont de 1988 à 2025. Des jours manquent de 1993 à 2006, dans le fichier officiel aussi, avec un effet négligeable sur ces moyennes.
 
 ### 2.4 IDH
 
