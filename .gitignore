@@ -1,0 +1,11 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Données brutes, retéléchargées par les scripts de collecte
+data/raw/
+
