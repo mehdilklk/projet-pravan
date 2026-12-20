@@ -56,8 +56,12 @@ def lire_indicateur(conn, indicateur, debut, fin):
     return resultat
 
 
-def arrondi(x, decimales=3):
-    """Nombre Python arrondi (numpy renvoie ses propres types, refusés par le JSON)."""
+def arrondi(x, decimales=5):
+    """
+    Nombre Python arrondi (numpy renvoie ses propres types, refusés par le JSON).
+    On garde 5 décimales : arrondir à 2 ici puis à 1 sur la page donnerait parfois un faux
+    résultat (-4,346 deviendrait -4,35 puis -4,4 au lieu de -4,3).
+    """
     return round(float(x), decimales)
 
 
@@ -76,8 +80,8 @@ def correlations(x, y):
     pearson, spearman = stats.pearsonr(x, y), stats.spearmanr(x, y)
     return {
         "n": len(x),
-        "pearson": arrondi(pearson.statistic), "p_pearson": arrondi(pearson.pvalue, 5),
-        "spearman": arrondi(spearman.statistic), "p_spearman": arrondi(spearman.pvalue, 5),
+        "pearson": arrondi(pearson.statistic), "p_pearson": arrondi(pearson.pvalue),
+        "spearman": arrondi(spearman.statistic), "p_spearman": arrondi(spearman.pvalue),
     }
 
 
@@ -85,9 +89,15 @@ def regression(x, y):
     """Droite de régression y = pente * x + constante."""
     droite = stats.linregress(x, y)
     return {
-        "n": len(x), "pente": arrondi(droite.slope, 5), "constante": arrondi(droite.intercept, 5),
-        "r2": arrondi(droite.rvalue ** 2), "p": arrondi(droite.pvalue, 5),
+        "n": len(x), "pente": arrondi(droite.slope), "constante": arrondi(droite.intercept),
+        "r2": arrondi(droite.rvalue ** 2), "p": arrondi(droite.pvalue),
     }
+
+
+def correlation_minimale(n):
+    """Plus petite corrélation significative au seuil de 5 % pour n observations."""
+    t = stats.t.ppf(1 - SEUIL_P / 2, n - 2)
+    return float(t / np.sqrt(n - 2 + t ** 2))
 
 
 def positif_et_significatif(c):
@@ -148,6 +158,7 @@ def calcul_h1(conn):
             "producteurs": groupe,
             "non_producteurs": temoin,
             "regression": regression(brent(decalage), moy_producteurs),
+            "regression_non_producteurs": regression(brent(decalage), moy_temoins),
             "pays": par_pays,
             "nb_pays_significatifs": nb,
             "conditions": {
@@ -160,7 +171,8 @@ def calcul_h1(conn):
     retenu = max(resultats, key=lambda r: r["producteurs"]["spearman"])
     d = retenu["decalage"]
     vraies = sum(retenu["conditions"].values())
-    verdict = {3: "confirmée", 0: "rejetée"}.get(vraies, "nuancée")
+    # "non confirmée" et pas "rejetée" : un test non significatif ne prouve pas l'absence de lien
+    verdict = {3: "confirmée", 0: "non confirmée"}.get(vraies, "nuancée")
 
     # Vérification : le résultat dépend-il de la Libye ou de l'année 2020 ?
     sans_libye = moyenne([c for c in producteurs if c != "LBY"])
@@ -173,20 +185,24 @@ def calcul_h1(conn):
                                                   [moy_temoins[i] for i in sans_2020]),
     }
 
+    debut_phrase = "H1 n'est pas confirmée." if vraies == 0 else f"H1 est {verdict}."
     quand = "la même année" if d == 0 else "avec un an de décalage"
     p, t = retenu["producteurs"], retenu["non_producteurs"]
     conclusion = (
-        f"H1 est {verdict}. Sur {p['n']} ans, la croissance moyenne des {len(producteurs)} producteurs"
+        f"{debut_phrase} Sur {p['n']} ans, la croissance moyenne des {len(producteurs)} producteurs"
         f" et la variation du Brent ont une corrélation de {fr(p['spearman'])} ({fr_p(p['p_spearman'])})"
         f" {quand}, contre {fr(t['spearman'])} ({fr_p(t['p_spearman'])}) pour les non-producteurs."
         f" Pris un par un, {retenu['nb_pays_significatifs']} producteurs sur {len(producteurs)}"
         f" ont un lien positif et significatif.")
+
+    seuil = correlation_minimale(len(annees))
 
     return {
         "question": "La croissance des pays producteurs suit-elle le prix du Brent ?",
         "verdict": verdict,
         "conclusion": conclusion,
         "decalage_retenu": d,
+        "correlation_minimale_significative": arrondi(seuil),
         "resultats": resultats,
         "verifications": verifications,
         "echantillon": {
@@ -197,18 +213,20 @@ def calcul_h1(conn):
                                    and c not in producteurs],
         },
         "series": [
-            {"annee": a, "variation_brent": arrondi(variation[a], 2),
-             "variation_brent_annee_precedente": arrondi(variation[a - 1], 2),
-             "croissance_producteurs": arrondi(moy_producteurs[i], 2),
-             "croissance_non_producteurs": arrondi(moy_temoins[i], 2)}
+            {"annee": a, "variation_brent": arrondi(variation[a]),
+             "variation_brent_annee_precedente": arrondi(variation[a - 1]),
+             "croissance_producteurs": arrondi(moy_producteurs[i]),
+             "croissance_non_producteurs": arrondi(moy_temoins[i])}
             for i, a in enumerate(annees)],
         "limites": [
             "Une corrélation ne prouve pas une cause.",
             "Une crise mondiale comme celle de 2020 fait baisser à la fois le Brent et la croissance.",
             f"Avec {len(producteurs)} tests par décalage, un pays environ peut sembler significatif par hasard.",
             "Nous retenons le meilleur de deux décalages, ce qui augmente un peu ce risque.",
-            f"Avec {len(annees)} années, seule une corrélation d'environ 0,39 ou plus peut être"
+            f"Avec {len(annees)} années, seule une corrélation d'environ {fr(seuil)} ou plus peut être"
             " significative : un lien plus faible existe peut-être sans être détecté.",
+            "Le lien n'est pas plus fort chez les producteurs, mais nous n'affirmons pas qu'il est plus"
+            " faible : sur si peu d'années, l'écart entre les deux groupes peut venir du hasard.",
         ],
     }
 
@@ -259,7 +277,7 @@ def calcul_h2(conn):
                         "nb_sous_l_attendu": sum(e < 0 for e in forts)},
         "autres": {"n": len(autres), "ecart_moyen": arrondi(np.mean(autres)),
                    "ecart_median": arrondi(np.median(autres))},
-        "p_mann_whitney": arrondi(test.pvalue, 5),
+        "p_mann_whitney": arrondi(test.pvalue),
     }
 
     # Corrélation parmi les seuls producteurs, en complément
@@ -270,7 +288,7 @@ def calcul_h2(conn):
     # On arrondit seulement maintenant : arrondir avant les calculs créerait de fausses
     # égalités entre pays et changerait les rangs utilisés par Spearman.
     for l in lignes:
-        l["rente_moyenne"] = arrondi(l["rente_moyenne"], 2)
+        l["rente_moyenne"] = arrondi(l["rente_moyenne"])
         if l["ecart_idh"] is not None:
             l["idh_attendu"], l["ecart_idh"] = arrondi(l["idh_attendu"]), arrondi(l["ecart_idh"])
 
@@ -364,18 +382,22 @@ def calcul_h3(conn):
         parts_avant, parts_apres = parts(avant), parts(apres)
         effets = effets_sur_la_part(avant, apres)
         variation = parts_apres["historique"] - parts_avant["historique"]
+        perte = avant["historique"] - apres["historique"]
+        gain = apres["nouveau"] - avant["nouveau"]
         return {
             "periodes": [[periode_1[0], periode_1[-1]], [periode_2[0], periode_2[-1]]],
             "groupes": {g: {
                 "volume_avant": round(avant[g]), "volume_apres": round(apres[g]),
                 "variation_volume": round(apres[g] - avant[g]),
-                "part_avant": arrondi(parts_avant[g], 2), "part_apres": arrondi(parts_apres[g], 2),
+                "part_avant": arrondi(parts_avant[g]), "part_apres": arrondi(parts_apres[g]),
             } for g in groupes},
             "variation_total": round(sum(apres.values()) - sum(avant.values())),
-            "variation_part_historiques": arrondi(variation, 2),
-            "effet_des_historiques": arrondi(effets["historique"], 2),
-            "effet_des_nouveaux": arrondi(effets["nouveau"], 2),
-            "effet_des_non_producteurs": arrondi(effets["non_producteur"], 2),
+            # Part des volumes perdus par les historiques que les nouveaux remplacent, en %
+            "compensation": arrondi(gain / perte * 100) if perte > 0 else None,
+            "variation_part_historiques": arrondi(variation),
+            "effet_des_historiques": arrondi(effets["historique"]),
+            "effet_des_nouveaux": arrondi(effets["nouveau"]),
+            "effet_des_non_producteurs": arrondi(effets["non_producteur"]),
         }
 
     debut, fin = [2000, 2001, 2002], [2023, 2024, 2025]
@@ -400,7 +422,7 @@ def calcul_h3(conn):
             "nom": nom, "codes": codes, "statut": statut,
             "volume_avant": round(avant), "volume_apres": round(apres),
             "variation_volume": round(apres - avant),
-            "taux_annuel_moyen": None if taux is None else arrondi(taux, 2),
+            "taux_annuel_moyen": None if taux is None else arrondi(taux),
             "variation_depuis_sommet": round(apres - volume_moyen(codes, sommet)),
         })
     evolution.sort(key=lambda e: e["variation_volume"])
@@ -428,13 +450,14 @@ def calcul_h3(conn):
         f" jour et les nouveaux de {milliers(n['variation_volume'])}."
         f" Depuis le sommet de {sommet[0]}-{sommet[-1]}, les historiques varient de"
         f" {milliers(hs['variation_volume'])} milliers de barils par jour et les nouveaux de"
-        f" {milliers(ns['variation_volume'])}.")
+        f" {milliers(ns['variation_volume'])} : ils ne compensent que"
+        f" {fr(depuis_sommet['compensation'], 0)} % des volumes perdus.")
 
     series = []
     for a in annees:
         volumes = {g: volume(codes, a) for g, codes in groupes.items()}
         series.append({"annee": a, "volumes": volumes,
-                       "parts": {g: arrondi(p, 2) for g, p in parts(volumes).items()}})
+                       "parts": {g: arrondi(p) for g, p in parts(volumes).items()}})
 
     return {
         "question": "Les producteurs historiques perdent-ils des parts face aux nouveaux ?",
