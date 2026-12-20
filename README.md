@@ -1,81 +1,175 @@
-# 📊 Mini-Projet – Développement d'un observatoire de données
+# Observatoire du pétrole en Afrique
 
-## 🌍 Présentation du projet
+**Les pays africains producteurs profitent-ils vraiment de leur pétrole ?** Cette application web répond à partir de 23 022 données collectées auprès de cinq sources. En bref : nos données ne le montrent pas.
 
-Dans de nombreux domaines (économie, santé, tourisme, éducation, environnement, transport, etc.), les données constituent une ressource essentielle pour comprendre des phénomènes, répondre à des questions et éclairer les prises de décision. Cependant, les données nécessaires à une analyse ne sont pas toujours disponibles sous une forme directement exploitable. Il faut parfois explorer différentes sources, trouver les moyens d'accéder aux informations, les collecter et les organiser avant de pouvoir les étudier.
+![Page d'accueil de l'application](docs/captures/1_accueil.png)
 
-Dans le cadre de ce mini-projet, chaque équipe devra choisir une problématique réelle et originale, puis concevoir un système d'information Web permettant de transformer des données issues du monde réel en informations exploitables. Le travail ne se limitera pas à la réalisation d'une interface graphique : il s'agira de mettre en œuvre une véritable chaîne de traitement de données, depuis leur acquisition jusqu'à leur exploitation, en passant par leur stockage, leur traitement et leur exposition à travers des services Web.
+## Cadre du projet
 
-Le projet devra s'appuyer sur différentes sources et techniques d'acquisition, notamment le **Web scraping**, la consommation d'**API** et l'**exploitation de données ouvertes**. Les données recueillies devront être suffisamment riches et pertinentes pour permettre une véritable exploration du domaine étudié.
+Mini-projet universitaire (USTHB) : construire un observatoire de données sur le web, de la collecte à l'affichage, et tester au moins trois hypothèses. L'énoncé est dans le [dépôt du module](https://github.com/usthb-boubenia/bg_2026_miniprojet).
 
-À partir de ces données, chaque équipe devra mener une réflexion analytique, formuler au moins trois hypothèses en rapport avec sa problématique et chercher à les vérifier à l'aide de méthodes appropriées. Les résultats devront être exploités et présentés au sein d'une application Web dynamique et interactive, développée avec les technologies étudiées durant le module : HTML, CSS, JavaScript, Python, Flask, MySQL, API REST et AJAX.
+Livrables :
 
-La qualité, la diversité et la pertinence des données seront aussi importantes que leur quantité. Les équipes pourront aller plus loin en développant des modèles mathématiques ou statistiques permettant d'expliquer ou de prédire certains phénomènes.
+- l'application web, dans ce dépôt ;
+- le rapport : [Word](docs/rapport.docx) ou [PDF](docs/rapport.pdf) ;
+- le [script de la vidéo](docs/script_video.md).
 
-Le choix de la problématique, des sources, des méthodes de collecte, des traitements, des analyses et des solutions techniques relève de la responsabilité de chaque équipe. Ces choix devront être réfléchis, justifiés et cohérents avec les objectifs du projet.
+## Module concerné
 
+PRAVAN
 
+## Étudiants
 
----
-![Tableau de bord](assets/Banière.PNG)
+- [NOM 1]
+- [NOM 2]
+- [NOM 3]
+- [NOM 4]
 
+## Concepts clés
 
-## 🧑‍🤝‍🧑 Travail en équipe & Git
+| Concept | Sens |
+|---|---|
+| Brent | Pétrole de la mer du Nord, dont le prix sert de référence mondiale |
+| Rente pétrolière | Valeur du pétrole produit moins son coût de production, en % du PIB |
+| IDH | Indice de développement humain, de 0 à 1 : santé, éducation, revenu |
+| Producteur | Pays qui extrait au moins 10 000 barils par jour en 2025 (18 pays sur 54) |
+| Nouveau producteur | Producteur qui a franchi ce seuil pour la première fois à partir de 2000 : Tchad, Ghana, Niger, Sénégal |
+| Corrélation de Spearman | Mesure, de −1 à 1, si deux grandeurs montent et descendent ensemble |
+| p-value | Probabilité d'obtenir un lien aussi fort par hasard. Sous 5 %, le lien est dit significatif |
 
-- Travail en groupes de [4] étudiants.
-- Chaque équipe devra proposer un sujet original et suffisamment distinct des autres équipes.
-- Le sujet, la problématique, les sources envisagées et les premières hypothèses devront être soumis à validation à mi-parcours.
+Le Soudan du Sud est classé parmi les historiques, car ses gisements produisaient déjà avant son indépendance.
 
-### Dépôt Git
-- Chaque équipe doit :
-  - Cloner le dépôt du mini-projet (**il ne faut pas forker**)
-  - Travailler avec **le compte de l’équipe**
-  - Pusher régulièrement le code (comment ce qu'on faisait en TP)
+## Questions d'analyse
 
----
+1. **H1, Brent et croissance** : la croissance des producteurs suit-elle le prix du Brent ?
+2. **H2, rente et développement humain** : une rente pétrolière élevée va-t-elle avec un meilleur développement humain ?
+3. **H3, anciens et nouveaux** : les producteurs historiques perdent-ils des parts face aux nouveaux ?
 
-## 📁 Livrables attendus
+Les critères de décision ont été fixés avant les calculs : voir [sources et hypothèses](docs/sources_et_hypotheses.md).
 
-### 1️⃣ Code source (Git) (ne dépassant pas 20 Mo)
-- Application Web fonctionnelle (SPA)
-- Backend Flask + Web Services
-- Frontend interactif
-- Visualisations de données
+## Chaîne de collecte
 
-### 2️⃣ Fichier README.md (obligatoire)
-À placer à la racine du dépôt, il doit contenir :
-- Le cadre du projet
-- Le module concerné
-- Les noms des étudiants
-- Les concepts clés utilisés
-- Les questions d’analyse posées
-- La chaine de collecte de données
-- Les résultats obtenus
+```
+      API                      FICHIERS CSV               WEB SCRAPING
+  Banque mondiale            Brent (DataHub)               Wikipédia
+       EIA                     IDH (PNUD)               (3 pages HTML)
+        |                          |                          |
+        +--------------------------+--------------------------+
+                                   |
+                        collecte/  (scripts Python)
+               lecture, nettoyage, code ISO3 de chaque pays
+                                   |
+                        MySQL  (observatoire_petrole)
+                  données, contrôles, journal des collectes
+                                   |
+                   analyse/hypotheses.py  (H1, H2, H3)
+                                   |
+                        app/app.py  (API REST Flask)
+                                   |  JSON
+                        page web  (fetch, SVG natif)
+```
 
-### 3️⃣ Rapport écrit (2 à 3 pages)
-Le rapport doit expliquer :
-- Le contexte économique choisi
-- Les concepts clés liés aux questions étudiées
-- La motivation derrière chaque question
-- Une brève interprétation des résultats
+| Source | Technique | Données | Lignes |
+|---|---|---|---:|
+| [Banque mondiale](https://data.worldbank.org/) | API | Rente pétrolière, croissance, PIB par habitant | 10 531 |
+| [EIA](https://www.eia.gov/opendata/) | API | Production de pétrole brut par pays | 1 563 |
+| [DataHub](https://github.com/datasets/oil-prices) | CSV | Prix quotidien du Brent (données de l'EIA) | 9 152 |
+| [PNUD](https://hdr.undp.org/) | CSV | Indice de développement humain | 1 723 |
+| [Wikipédia](https://en.wikipedia.org/wiki/List_of_countries_by_proven_oil_reserves) | Web scraping | Réserves, production récente, membres de l'OPEP | 53 |
 
-### 4️⃣ Vidéo de présentation (3 minutes)
-Une courte vidéo expliquant :
-- Le contexte
-- Les questions posées
-- Processus de collecte
-- Le tableau de bord
-- Les principaux résultats
+Relancer la collecte met les données à jour sans créer de doublon. Les problèmes trouvés dans les sources et nos choix sont expliqués dans [qualité des données](docs/qualite_donnees.md).
 
----
+## Résultats
 
-## ⏰ Date limite de remise
+| Hypothèse | Résultat principal | Verdict |
+|---|---|---|
+| H1 | Corrélation avec le Brent de 0,38 pour les producteurs (p = 0,054), contre 0,51 pour les non-producteurs (p = 0,007) | **Non confirmée** |
+| H2 | À revenu égal, 4 pays à forte rente sur 8 ont un IDH plus bas que prévu, 4 un IDH plus haut | **Nuancée** |
+| H3 | La part des historiques passe de 99,7 % (2000-2002) à 94,2 % (2023-2025) | **Confirmée** |
 
-📅 **31 décembre 2027**  
-🕛 **à minuit (23h59)**
+- **H1** : le lien n'est pas plus fort chez les producteurs, alors qu'il devrait l'être si le pétrole tirait leur croissance. Nous ne disons pas qu'il est plus faible, car l'écart entre les deux groupes n'est pas significatif (p = 0,53).
+- **H2** : le pétrole ne garantit pas un bon développement humain, mais il ne l'empêche pas non plus. L'Algérie fait mieux que prévu, le Tchad moins bien.
+- **H3** : la perte de parts vient surtout de la hausse des nouveaux. Mais depuis le sommet de 2008-2010, ils ne compensent que 8 % des volumes perdus par les historiques.
 
----
+Une corrélation ne prouve pas une cause, et ces moyennes nationales ne disent rien du partage des richesses dans un pays.
 
-💡 *Un bon tableau de bord ne montre pas des chiffres.*  
-💡 *Il raconte une histoire, soutenue par les données.*
+## Installation et lancement
 
+Il faut Python 3.13, MySQL 8, Git et une [clé gratuite de l'API EIA](https://www.eia.gov/opendata/register.php). Les commandes sont écrites pour Windows.
+
+**1. Récupérer le projet et installer les bibliothèques**
+
+```
+git clone https://github.com/mehdilklk/projet-pravan.git
+cd projet-pravan
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+**2. Créer le compte MySQL du projet**
+
+Ouvrir MySQL avec `mysql -u root -p`, puis lancer ces deux commandes en choisissant un mot de passe :
+
+```sql
+CREATE USER 'obs_scripts'@'localhost' IDENTIFIED BY 'votre_mot_de_passe';
+GRANT ALL PRIVILEGES ON observatoire_petrole.* TO 'obs_scripts'@'localhost';
+```
+
+**3. Écrire la configuration**
+
+```
+copy .env.example .env
+```
+
+Dans `.env`, remplir `MYSQL_PASSWORD` (le mot de passe choisi) et `EIA_API_KEY`. Ce fichier n'est jamais publié.
+
+**4. Créer la base et collecter les données**
+
+```
+mysql -u obs_scripts -p -e "source database/schema.sql"
+python collecte/run_all.py
+```
+
+La collecte doit finir par « 5 sources sur 5 collectées ».
+
+**5. Lancer l'application**
+
+```
+flask --app app/app.py run
+```
+
+Ouvrir ensuite http://127.0.0.1:5000.
+
+Deux commandes utiles : `python -m analyse.hypotheses` affiche les résultats dans le terminal, et `mysql -u obs_scripts -p --table -e "source database/controles.sql" observatoire_petrole` contrôle la qualité des données.
+
+### Sous Linux ou macOS
+
+Remplacer `.venv\Scripts\activate` par `source .venv/bin/activate`, et `copy` par `cp`.
+
+## API REST
+
+Toutes les réponses sont en JSON : `{"data": …, "meta": …}`, ou `{"erreur": {"code": …, "message": …}}` en cas de problème.
+
+| Adresse | Contenu |
+|---|---|
+| `/api/pays` | Les 54 pays et leur groupe |
+| `/api/indicateurs` | Les indicateurs disponibles |
+| `/api/series?indicateur=IDH&pays=DZA,NGA&debut=2000&fin=2025` | Un indicateur, par pays et par année |
+| `/api/production?pays=DZA,NGA&debut=2000` | La production de pétrole brut |
+| `/api/brent?granularite=mensuelle` | Le prix du Brent |
+| `/api/hypotheses/h1`, `h2`, `h3` | Les résultats des trois analyses |
+| `/api/stats` | Le nombre de données et la dernière collecte |
+| `/api/collecte/journal` | Le journal des collectes |
+
+## Organisation du dépôt
+
+```
+analyse/    calcul des trois hypothèses
+app/        API Flask et page web (HTML, CSS, JavaScript natif)
+collecte/   un script par source, et run_all.py pour tout lancer
+database/   création de la base et contrôles de qualité
+docs/       rapport, script de la vidéo, méthode, captures d'écran
+```
+
+Technologies : HTML, CSS, JavaScript natif, AJAX (`fetch`), Python, Flask et MySQL. Les graphiques sont dessinés en SVG par notre code, sans bibliothèque.
