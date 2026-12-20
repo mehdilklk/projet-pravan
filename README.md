@@ -95,7 +95,7 @@ Une corrélation ne prouve pas une cause, et ces moyennes nationales ne disent r
 
 ## Installation et lancement
 
-Il faut Python 3.13, MySQL 8, Git et une [clé gratuite de l'API EIA](https://www.eia.gov/opendata/register.php). Les commandes sont écrites pour Windows.
+Il faut Python 3.13 ou 3.14, MySQL 8, Git et une [clé gratuite de l'API EIA](https://www.eia.gov/opendata/register.php). Les commandes sont écrites pour Windows.
 
 **1. Récupérer le projet et installer les bibliothèques**
 
