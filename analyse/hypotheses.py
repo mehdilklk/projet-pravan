@@ -100,6 +100,21 @@ def correlation_minimale(n):
     return float(t / np.sqrt(n - 2 + t ** 2))
 
 
+def ecart_entre_correlations(x, y1, y2):
+    """
+    Deux groupes sont comparés au même Brent x : l'écart entre leurs corrélations de Spearman
+    est-il significatif ? Test de Williams, fait pour deux corrélations qui partagent une variable.
+    """
+    n = len(x)
+    r1, r2, r12 = (stats.spearmanr(a, b).statistic for a, b in ((x, y1), (x, y2), (y1, y2)))
+    moyenne = (r1 + r2) / 2
+    determinant = 1 - r1 ** 2 - r2 ** 2 - r12 ** 2 + 2 * r1 * r2 * r12
+    t = (r1 - r2) * np.sqrt((n - 1) * (1 + r12) / (
+        2 * determinant * (n - 1) / (n - 3) + moyenne ** 2 * (1 - r12) ** 3))
+    p = 2 * stats.t.sf(abs(t), n - 3)
+    return {"ecart": arrondi(r1 - r2), "t": arrondi(t), "p": arrondi(p)}
+
+
 def positif_et_significatif(c):
     """Le coefficient de Spearman décide, car il résiste mieux aux valeurs extrêmes."""
     return c["spearman"] > 0 and c["p_spearman"] < SEUIL_P
@@ -157,6 +172,8 @@ def calcul_h1(conn):
             "decalage": decalage,
             "producteurs": groupe,
             "non_producteurs": temoin,
+            "ecart_entre_les_groupes": ecart_entre_correlations(
+                brent(decalage), moy_producteurs, moy_temoins),
             "regression": regression(brent(decalage), moy_producteurs),
             "regression_non_producteurs": regression(brent(decalage), moy_temoins),
             "pays": par_pays,
@@ -196,6 +213,7 @@ def calcul_h1(conn):
         f" ont un lien positif et significatif.")
 
     seuil = correlation_minimale(len(annees))
+    ecart = retenu["ecart_entre_les_groupes"]
 
     return {
         "question": "La croissance des pays producteurs suit-elle le prix du Brent ?",
@@ -225,8 +243,10 @@ def calcul_h1(conn):
             "Nous retenons le meilleur de deux décalages, ce qui augmente un peu ce risque.",
             f"Avec {len(annees)} années, seule une corrélation d'environ {fr(seuil)} ou plus peut être"
             " significative : un lien plus faible existe peut-être sans être détecté.",
-            "Le lien n'est pas plus fort chez les producteurs, mais nous n'affirmons pas qu'il est plus"
-            " faible : sur si peu d'années, l'écart entre les deux groupes peut venir du hasard.",
+            f"L'écart entre {fr(p['spearman'])} et {fr(t['spearman'])} "
+            + ("est significatif" if ecart["p"] < SEUIL_P else
+               "n'est pas significatif : nous n'affirmons pas que le lien est plus faible chez les producteurs")
+            + f" (test de Williams, {fr_p(ecart['p'])}).",
         ],
     }
 

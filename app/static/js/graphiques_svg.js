@@ -1,5 +1,5 @@
 /*
- * charts.js : graphiques en SVG natif, sans aucune bibliothèque.
+ * graphiques_svg.js : graphiques en SVG natif, sans aucune bibliothèque.
  *
  * Quatre fonctions à utiliser :
  *   lineChart(conteneur, options)     courbes

@@ -90,6 +90,7 @@ Les critères de décision sont fixés ici, **avant** de calculer les résultats
   3. régression linéaire simple croissance ~ variation du Brent.
 - **Confirmée si** la corrélation moyenne des producteurs est positive et significative, si elle est plus forte que celle des non-producteurs et si elle est significative dans plus de la moitié des 14 pays. **Nuancée** si une partie seulement est vraie, **non confirmée** si rien ne l'est (nous avions d'abord écrit « rejetée » : seul le mot a changé après le calcul, car un test non significatif ne prouve pas l'absence de lien). Ces trois conditions sont examinées pour chaque décalage, et nous retenons celui où la corrélation des producteurs est la plus forte.
 - **Vérification :** le calcul est refait sans la Libye, puis sans l'année 2020, pour voir si le résultat dépend de ces cas extrêmes.
+- **Écart entre les deux groupes :** un test de Williams dit si l'écart entre la corrélation des producteurs et celle des non-producteurs est significatif. Ce test a été ajouté après les premiers calculs. Il ne change pas le verdict, mais il limite ce que nous pouvons affirmer.
 - **Graphiques :** deux courbes superposées (Brent et croissance), nuage de points avec droite de régression.
 - **Limites :** la guerre civile en Libye donne des valeurs extrêmes (-50 % en 2011, +87 % en 2012), d'où l'usage de Spearman. Les crises mondiales comme celle de 2020 font baisser à la fois le Brent et la croissance. Avec autant de tests, quelques-uns peuvent être significatifs par hasard.
 

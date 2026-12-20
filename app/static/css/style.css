@@ -189,7 +189,7 @@ h3 + div > .tableau { margin-top: 0.5rem; }
 .page > h3 { margin-top: 2.5rem; }
 .chiffres td, .chiffres thead th + th, details td, details thead th + th { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* --- Graphiques (dessinés par charts.js) ----------------------------------------------------- */
+/* --- Graphiques (dessinés par graphiques_svg.js) ----------------------------------------------------- */
 
 .graphique { margin: 2rem 0 0; }
 .graphique figcaption p { margin-top: 0.25rem; color: var(--encre-douce); font-size: 1rem; }

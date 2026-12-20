@@ -1,6 +1,6 @@
 /*
  * main.js : navigation entre les onglets et remplissage des pages.
- * Toutes les données viennent de l'API (api.js), tous les graphiques de charts.js.
+ * Toutes les données viennent de l'API (api.js), tous les graphiques de graphiques_svg.js.
  */
 
 const CALCULS = "calculs du projet";
