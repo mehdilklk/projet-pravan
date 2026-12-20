@@ -1,0 +1,550 @@
+/*
+ * charts.js : graphiques en SVG natif, sans aucune bibliothèque.
+ *
+ * Quatre fonctions à utiliser :
+ *   lineChart(conteneur, options)     courbes
+ *   stackedArea(conteneur, options)   aires empilées
+ *   scatterChart(conteneur, options)  nuage de points, avec droites de régression
+ *   barChart(conteneur, options)      barres horizontales
+ *
+ * Options communes : titre, sousTitre, source, description (pour les lecteurs d'écran),
+ * tableau {colonnes, lignes}, qui affiche les mêmes données sous forme de tableau,
+ * decimales (nombre de décimales des valeurs), signe (true pour écrire +3)
+ * et niveau ("h2" si le graphique n'est pas sous un titre h2, sinon "h3").
+ *
+ * Chaque graphique se redessine quand la largeur de la page change, et se parcourt
+ * à la souris, au doigt ou avec les flèches du clavier.
+ */
+
+const ESPACE_SVG = "http://www.w3.org/2000/svg";
+
+
+// --- Petits outils ------------------------------------------------------------
+
+// Typographie française : pas de retour à la ligne avant ? ! : ; %, ni au milieu de
+// "2000-2002", "suit-elle" ou "p = 0,054". Le tiret d'un nombre négatif devient un vrai moins.
+function typographie(texte) {
+  return String(texte)
+    .replace(/ ([?!:;%=])/g, "\u00a0$1").replace(/([=<]) (?=\d)/g, "$1\u00a0")
+    .replace(/(\d{4})-(?=\d{4})/g, "$1-\u2060").replace(/-(?=elle|ils|producteurs)/g, "-\u2060")
+    .replace(/(^|[ (])-(?=\d)/g, "$1−");
+}
+
+// Crée un élément HTML : creer("p", {class: "note"}, "texte", autreElement)
+function creer(balise, attributs = {}, ...enfants) {
+  const element = document.createElement(balise);
+  for (const [nom, valeur] of Object.entries(attributs)) {
+    element.setAttribute(nom, valeur);
+  }
+  // append() insère les textes comme du texte, jamais comme du HTML : pas d'injection possible
+  element.append(...enfants.map((e) => (e instanceof Node ? e : typographie(e))));
+  return element;
+}
+
+// Crée un élément SVG et l'ajoute à son parent
+function tracer(parent, balise, attributs = {}, texte = "") {
+  const element = document.createElementNS(ESPACE_SVG, balise);
+  for (const [nom, valeur] of Object.entries(attributs)) {
+    element.setAttribute(nom, valeur);
+  }
+  element.textContent = typographie(texte);
+  parent.append(element);
+  return element;
+}
+
+// Nombre écrit à la française : 1234.5 -> "1 234,5", avec un vrai signe moins
+function nombre(valeur, decimales = 0) {
+  return valeur.toLocaleString("fr-FR", {
+    minimumFractionDigits: decimales, maximumFractionDigits: decimales,
+  }).replace("-", "−");
+}
+
+// Même chose avec le signe + devant les nombres positifs
+function nombreSigne(valeur, decimales = 0) {
+  return (valeur > 0 ? "+" : "") + nombre(valeur, decimales);
+}
+
+// Écrit une valeur selon les options d'un graphique : decimales et signe
+function ecrire(valeur, { decimales = 0, signe = false }) {
+  return signe ? nombreSigne(valeur, decimales) : nombre(valeur, decimales);
+}
+
+// Échelle linéaire : renvoie une fonction qui transforme une valeur en position (pixels)
+function echelle(min, max, debut, fin) {
+  return (valeur) => debut + (valeur - min) / (max - min) * (fin - debut);
+}
+
+// Axe aux valeurs rondes (pas de 1, 2 ou 5 × une puissance de 10) qui contient min et max
+function calculerAxe(min, max, nbGraduations = 5) {
+  if (min === max) {
+    max = min + 1;
+  }
+  const pasBrut = (max - min) / nbGraduations;
+  const puissance = 10 ** Math.floor(Math.log10(pasBrut));
+  const pas = [1, 2, 5, 10].map((m) => m * puissance).find((p) => p >= pasBrut);
+  const premier = Math.floor(min / pas + 1e-9);
+  const dernier = Math.ceil(max / pas - 1e-9);
+  const graduations = [];
+  for (let i = premier; i <= dernier; i++) {
+    graduations.push(i * pas);
+  }
+  // Juste assez de décimales pour écrire les graduations : 0 pour un pas de 2, 1 pour 0,1
+  const decimales = Math.max(0, -Math.floor(Math.log10(pas) + 1e-9));
+  return { min: premier * pas, max: dernier * pas, graduations, decimales };
+}
+
+// Années à écrire sous l'axe horizontal, selon la place disponible
+function anneesRondes(min, max, largeur) {
+  const pas = [1, 2, 5, 10, 20].find((p) => (max - min) / p <= largeur / 60) || 20;
+  const annees = [];
+  for (let a = Math.ceil(min / pas) * pas; a <= max; a += pas) {
+    annees.push(a);
+  }
+  return annees;
+}
+
+
+// --- Cadre commun à tous les graphiques -----------------------------------------
+
+/*
+ * Crée le titre, la légende, la zone de dessin, l'infobulle, la source et le tableau.
+ * dessiner(svg, largeur) trace le graphique et renvoie de quoi gérer le survol :
+ *   points   : [{x, y, titre, lignes: [{couleur, valeur, nom}]}]
+ *   trouver  : (x, y) de la souris -> numéro du point le plus proche
+ *   marquer  : (calque, point) -> dessine le repère de survol
+ */
+function creerGraphique(conteneur, options, dessiner) {
+  const figure = creer("figure", { class: "graphique" });
+  const entete = creer("figcaption", {}, creer(options.niveau || "h3", { class: "titre-graphique" }, options.titre));
+  if (options.sousTitre) {
+    entete.append(creer("p", {}, options.sousTitre));
+  }
+  figure.append(entete);
+
+  // Légende : seulement s'il y a au moins deux séries à distinguer
+  if (options.legende && options.legende.length > 1) {
+    const liste = creer("ul", { class: "legende" });
+    for (const serie of options.legende) {
+      const repere = creer("span", { class: "repere " + (options.formeLegende || "ligne") });
+      repere.style.background = serie.couleur;
+      liste.append(creer("li", {}, repere, serie.nom));
+    }
+    figure.append(liste);
+  }
+
+  const zone = creer("div", { class: "zone" });
+  const svg = tracer(zone, "svg", {
+    role: "img", tabindex: "0",
+    "aria-label": `${options.titre}. ${options.description || ""} `
+      + "Flèches gauche et droite pour lire les valeurs.",
+  });
+  const bulle = creer("div", { class: "infobulle", role: "status", hidden: "" });
+  zone.append(bulle);
+  figure.append(zone);
+
+  if (options.source) {
+    figure.append(creer("p", { class: "source" }, "Source : " + options.source));
+  }
+  if (options.tableau) {
+    figure.append(creer("details", {}, creer("summary", {}, "Voir les données"),
+      creerTableau(options.tableau.colonnes, options.tableau.lignes)));
+  }
+  conteneur.append(figure);
+
+  // Dessin, refait à chaque changement de largeur. Un onglet caché a une largeur de 0 :
+  // le graphique est alors dessiné quand l'onglet devient visible.
+  let survol = null;
+  let largeurDessinee = 0;
+  const redessiner = () => {
+    const largeur = Math.floor(zone.clientWidth);
+    if (largeur === 0 || largeur === largeurDessinee) {
+      return;
+    }
+    // Classe utilisée par l'animation d'ouverture, qui ne doit pas se rejouer ensuite
+    figure.classList.toggle("premier-dessin", largeurDessinee === 0);
+    largeurDessinee = largeur;
+    svg.replaceChildren();
+    bulle.hidden = true;
+    survol = dessiner(svg, largeur);
+    survol.calque = tracer(svg, "g", { class: "survol" });
+  };
+  new ResizeObserver(redessiner).observe(zone);
+  svg.addEventListener("animationend", () => figure.classList.remove("premier-dessin"));
+
+  activerSurvol(zone, svg, bulle, () => survol);
+}
+
+// Infobulle : à la souris, au doigt, et au clavier avec les flèches
+function activerSurvol(zone, svg, bulle, lireSurvol) {
+  let actif = -1;
+
+  function montrer(numero) {
+    const survol = lireSurvol();
+    actif = Math.max(0, Math.min(survol.points.length - 1, numero));
+    const point = survol.points[actif];
+
+    survol.calque.replaceChildren();
+    survol.marquer(survol.calque, point);
+
+    const titre = creer("strong", {}, point.titre);
+    const lignes = point.lignes.map((ligne) => {
+      const repere = creer("span", { class: "repere ligne" });
+      repere.style.background = ligne.couleur || "transparent";
+      return creer("div", {}, repere, creer("b", {}, ligne.valeur), " " + ligne.nom);
+    });
+    bulle.replaceChildren(titre, ...lignes);
+    bulle.hidden = false;
+
+    // L'infobulle passe à gauche du point dans la moitié droite, et reste dans la zone
+    const aGauche = point.x > zone.clientWidth / 2;
+    const x = aGauche ? point.x - bulle.offsetWidth - 14 : point.x + 14;
+    const y = Math.min(point.y, zone.clientHeight - bulle.offsetHeight);
+    bulle.style.left = Math.max(0, Math.min(x, zone.clientWidth - bulle.offsetWidth)) + "px";
+    bulle.style.top = Math.max(0, y) + "px";
+  }
+
+  function cacher() {
+    bulle.hidden = true;
+    lireSurvol()?.calque.replaceChildren();
+  }
+
+  function suivrePointeur(evenement) {
+    const cadre = svg.getBoundingClientRect();
+    const survol = lireSurvol();
+    if (survol.points.length > 0) {
+      montrer(survol.trouver(evenement.clientX - cadre.left, evenement.clientY - cadre.top));
+    }
+  }
+
+  svg.addEventListener("pointermove", suivrePointeur);
+  svg.addEventListener("pointerdown", suivrePointeur);
+  svg.addEventListener("pointerleave", cacher);
+  svg.addEventListener("blur", cacher);
+  svg.addEventListener("keydown", (evenement) => {
+    const nbPoints = lireSurvol().points.length;
+    if (nbPoints === 0) {
+      return;
+    }
+    if (evenement.key === "ArrowRight" || evenement.key === "ArrowDown") {
+      montrer(actif + 1);
+    } else if (evenement.key === "ArrowLeft" || evenement.key === "ArrowUp") {
+      montrer(actif === -1 ? nbPoints - 1 : actif - 1);
+    } else if (evenement.key === "Escape") {
+      cacher();
+      return;
+    } else {
+      return;
+    }
+    evenement.preventDefault();   // les flèches ne font pas défiler la page
+  });
+}
+
+// Tableau HTML simple : la première colonne sert de titre de ligne
+function creerTableau(colonnes, lignes) {
+  const entete = creer("tr", {}, ...colonnes.map((c) => creer("th", { scope: "col" }, c)));
+  const corps = lignes.map(([titre, ...valeurs]) => creer("tr", {},
+    creer("th", { scope: "row" }, String(titre)),
+    ...valeurs.map((v) => creer("td", {}, v === null || v === undefined ? "–" : String(v)))));
+  return creer("div", { class: "tableau", tabindex: "0", role: "region", "aria-label": "Tableau de données" },
+    creer("table", {}, creer("thead", {}, entete), creer("tbody", {}, ...corps)));
+}
+
+// Axe vertical : lignes horizontales fines et valeurs à gauche
+function tracerAxeY(svg, axe, y, gauche, droite, signe) {
+  for (const valeur of axe.graduations) {
+    const estZero = Math.abs(valeur) < 1e-9;
+    tracer(svg, "line", { class: estZero ? "axe" : "grille", x1: gauche, x2: droite, y1: y(valeur), y2: y(valeur) });
+    tracer(svg, "text", { class: "graduation", x: gauche - 8, y: y(valeur) + 4, "text-anchor": "end" },
+      ecrire(valeur, { decimales: axe.decimales, signe }));
+  }
+}
+
+function tracerAnnees(svg, min, max, x, bas, largeur) {
+  for (const annee of anneesRondes(min, max, largeur)) {
+    tracer(svg, "text", { class: "graduation", x: x(annee), y: bas + 20, "text-anchor": "middle" }, annee);
+  }
+}
+
+// Numéro de la valeur la plus proche de la cible dans une liste de positions
+function plusProche(positions, cible) {
+  let meilleur = 0;
+  positions.forEach((position, i) => {
+    if (Math.abs(position - cible) < Math.abs(positions[meilleur] - cible)) {
+      meilleur = i;
+    }
+  });
+  return meilleur;
+}
+
+
+// --- Courbes ----------------------------------------------------------------------
+
+/*
+ * options.series : [{nom, couleur, points: [{x, y, texte}]}]
+ *   x est une année (ou une année à virgule pour un mois), texte remplace y dans l'infobulle.
+ * options.formatX : écrit la position horizontale dans l'infobulle.
+ * options.ecart   : écart normal entre deux points ; au-delà, la courbe est coupée.
+ * options.inclure : valeurs que l'axe vertical doit contenir ([0] par défaut). Donner les
+ *   mêmes à deux graphiques leur donne la même échelle.
+ */
+function lineChart(conteneur, options) {
+  const { series, formatX = String, ecart = 1, inclure = [0], hauteur = 320 } = options;
+
+  creerGraphique(conteneur, { ...options, legende: series }, (svg, largeur) => {
+    const tous = series.flatMap((s) => s.points);
+    const positions = [...new Set(tous.map((p) => p.x))].sort((a, b) => a - b);
+    const valeurs = [...tous.map((p) => p.y), ...inclure];
+    const axe = calculerAxe(Math.min(...valeurs), Math.max(...valeurs));
+    const [xMin, xMax] = [positions[0], positions[positions.length - 1]];
+
+    const haut = 12, bas = hauteur - 32, gauche = 58;
+    const y = echelle(axe.min, axe.max, bas, haut);
+
+    // Nom au bout de chaque courbe, seulement si les noms ne se chevauchent pas
+    const bouts = series.filter((s) => s.points.length > 0)
+      .map((s) => ({ nom: s.nom, fin: s.points[s.points.length - 1] }))
+      .sort((a, b) => a.fin.y - b.fin.y);
+    const lisibles = largeur >= 620 && series.length > 1 && series.length <= 4
+      && bouts.every((b, i) => b.fin.x === xMax && (i === 0 || y(bouts[i - 1].fin.y) - y(b.fin.y) > 16));
+    const droite = largeur - (lisibles ? Math.max(...bouts.map((b) => b.nom.length)) * 7 + 18 : 20);
+    // Une seule année : on élargit l'intervalle pour ne pas diviser par zéro
+    const x = echelle(xMin, xMax === xMin ? xMin + 1 : xMax, gauche, droite);
+
+    svg.setAttribute("height", hauteur);
+    tracerAxeY(svg, axe, y, gauche, droite, options.signe);
+    tracerAnnees(svg, xMin, xMax, x, bas, droite - gauche);
+
+    for (const serie of series) {
+      let chemin = "";
+      serie.points.forEach((p, i) => {
+        // "M" lève le crayon : au début, et quand des années manquent
+        const trou = i === 0 || p.x - serie.points[i - 1].x > ecart * 1.5;
+        chemin += `${trou ? "M" : "L"}${x(p.x).toFixed(1)},${y(p.y).toFixed(1)}`;
+      });
+      tracer(svg, "path", { class: "courbe", d: chemin, stroke: serie.couleur });
+      const fin = serie.points[serie.points.length - 1];
+      if (fin) {
+        tracer(svg, "circle", { class: "point", cx: x(fin.x), cy: y(fin.y), r: 4.5, fill: serie.couleur });
+      }
+    }
+    if (lisibles) {
+      for (const bout of bouts) {
+        tracer(svg, "text", { class: "etiquette", x: droite + 10, y: y(bout.fin.y) + 4 }, bout.nom);
+      }
+    }
+
+    return {
+      points: positions.map((position) => {
+        const presents = series.map((s) => ({ serie: s, p: s.points.find((p) => p.x === position) }))
+          .filter((e) => e.p);
+        return {
+          x: x(position), y: haut, titre: formatX(position), presents,
+          lignes: presents.map(({ serie, p }) => ({
+            couleur: serie.couleur, valeur: p.texte || ecrire(p.y, options), nom: serie.nom })),
+        };
+      }),
+      trouver: (sourisX) => plusProche(positions.map(x), sourisX),
+      marquer: (calque, point) => {
+        tracer(calque, "line", { class: "repere-vertical", x1: point.x, x2: point.x, y1: haut, y2: bas });
+        for (const { serie, p } of point.presents) {
+          tracer(calque, "circle", { class: "point", cx: point.x, cy: y(p.y), r: 5, fill: serie.couleur });
+        }
+      },
+    };
+  });
+}
+
+
+// --- Aires empilées -----------------------------------------------------------------
+
+/*
+ * options.annees  : [2000, 2001, ...]
+ * options.couches : [{nom, couleur, valeurs: [...]}], de la couche du bas à celle du haut
+ */
+function stackedArea(conteneur, options) {
+  const { annees, couches, hauteur = 340 } = options;
+
+  creerGraphique(conteneur, { ...options, legende: options.sansLegende ? [] : couches, formeLegende: "carre" },
+    (svg, largeur) => {
+      const totaux = annees.map((_, i) => couches.reduce((somme, c) => somme + c.valeurs[i], 0));
+      const axe = calculerAxe(0, Math.max(...totaux));
+      const petit = largeur < 620;
+      const longueurNoms = Math.max(...couches.map((c) => c.nom.length));
+      const haut = 12, bas = hauteur - 32, gauche = 58;
+      const droite = largeur - longueurNoms * (petit ? 5.8 : 7) - 16;
+      const x = echelle(annees[0], annees[annees.length - 1], gauche, droite);
+      const y = echelle(axe.min, axe.max, bas, haut);
+
+      svg.setAttribute("height", hauteur);
+      tracerAxeY(svg, axe, y, gauche, droite);
+      tracerAnnees(svg, annees[0], annees[annees.length - 1], x, bas, droite - gauche);
+
+      // Chaque couche est posée sur le cumul des couches du dessous
+      const groupe = tracer(svg, "g", { class: "couches" });
+      let dessous = annees.map(() => 0);
+      let hauteurNom = Infinity;
+      for (const couche of couches) {
+        const dessus = dessous.map((v, i) => v + couche.valeurs[i]);
+        const aller = annees.map((a, i) => `${x(a).toFixed(1)},${y(dessus[i]).toFixed(1)}`);
+        const retour = annees.map((a, i) => `${x(a).toFixed(1)},${y(dessous[i]).toFixed(1)}`).reverse();
+        tracer(groupe, "path", { class: "couche", d: `M${aller.join("L")}L${retour.join("L")}Z`, fill: couche.couleur });
+
+        // Nom de la couche à droite, au moins 14 pixels au-dessus du précédent
+        const fin = annees.length - 1;
+        hauteurNom = Math.min(y((dessous[fin] + dessus[fin]) / 2) + 4, hauteurNom - 14);
+        tracer(svg, "text", { class: petit ? "etiquette petite" : "etiquette", x: droite + 8, y: hauteurNom }, couche.nom);
+        dessous = dessus;
+      }
+
+      return {
+        points: annees.map((annee, i) => ({
+          x: x(annee), y: haut, titre: `${annee} : ${ecrire(totaux[i], options)} au total`,
+          lignes: couches.map((c) => ({ couleur: c.couleur, valeur: ecrire(c.valeurs[i], options), nom: c.nom })).reverse(),
+        })),
+        trouver: (sourisX) => plusProche(annees.map(x), sourisX),
+        marquer: (calque, point) =>
+          tracer(calque, "line", { class: "repere-vertical", x1: point.x, x2: point.x, y1: haut, y2: bas }),
+      };
+    });
+}
+
+
+// --- Nuage de points ------------------------------------------------------------------
+
+// Cherche où écrire un nom près de son point : à droite, à gauche, au-dessus ou au-dessous.
+// Renvoie la première place qui ne touche ni un point ni un autre nom, sinon la droite.
+function placerNom(x, y, longueur, occupes, gauche, droite) {
+  const places = [[x + 10, y - 7], [x - 10 - longueur, y - 7], [x - longueur / 2, y - 22], [x - longueur / 2, y + 8]]
+    .map(([x1, y1]) => ({ x1, x2: x1 + longueur, y1, y2: y1 + 14 }));
+  const libre = (a) => a.x1 >= gauche && a.x2 <= droite
+    && !occupes.some((b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1);
+  return places.find(libre) || places[0];
+}
+
+/*
+ * options.series  : [{nom, couleur, points: [{x, y, nom, etiquette}]}]
+ *   etiquette: true écrit le nom du point sur le graphique (à réserver aux points importants).
+ * options.droites : [{serie, pente, constante}], droite de régression de chaque série
+ * options.x et options.y : {titre, nom, decimales, signe}, titre de l'axe et nom dans l'infobulle.
+ */
+function scatterChart(conteneur, options) {
+  const { series, droites = [], hauteur = 420 } = options;
+
+  creerGraphique(conteneur, { ...options, legende: series, formeLegende: "rond" }, (svg, largeur) => {
+    const tous = series.flatMap((s) => s.points.map((p) => ({ ...p, serie: s })));
+    const axeX = calculerAxe(Math.min(...tous.map((p) => p.x)), Math.max(...tous.map((p) => p.x)), largeur < 520 ? 4 : 8);
+    const axeY = calculerAxe(Math.min(...tous.map((p) => p.y)), Math.max(...tous.map((p) => p.y)));
+    const haut = 34, bas = hauteur - 52, gauche = 58, droite = largeur - 20;
+    const x = echelle(axeX.min, axeX.max, gauche, droite);
+    const y = echelle(axeY.min, axeY.max, bas, haut);
+
+    svg.setAttribute("height", hauteur);
+    tracerAxeY(svg, axeY, y, gauche - 8, droite, options.y.signe);   // 8 : place des points en x = 0
+    for (const valeur of axeX.graduations) {
+      if (Math.abs(valeur) < 1e-9 && axeX.min < 0) {
+        tracer(svg, "line", { class: "axe", x1: x(0), x2: x(0), y1: haut, y2: bas });
+      }
+      tracer(svg, "text", { class: "graduation", x: x(valeur), y: bas + 20, "text-anchor": "middle" },
+        ecrire(valeur, { decimales: axeX.decimales, signe: options.x.signe }));
+    }
+    tracer(svg, "text", { class: "titre-axe", x: 0, y: 14 }, options.y.titre);
+    tracer(svg, "text", { class: "titre-axe", x: droite, y: bas + 44, "text-anchor": "end" }, options.x.titre);
+
+    for (const droiteR of droites) {
+      const xs = droiteR.serie.points.map((p) => p.x);
+      const [x1, x2] = [Math.min(...xs), Math.max(...xs)];
+      tracer(svg, "line", {
+        class: "regression", stroke: droiteR.serie.couleur,
+        x1: x(x1), y1: y(droiteR.constante + droiteR.pente * x1),
+        x2: x(x2), y2: y(droiteR.constante + droiteR.pente * x2),
+      });
+    }
+    for (const p of tous) {
+      tracer(svg, "circle", { class: "point", cx: x(p.x), cy: y(p.y), r: 5.5, fill: p.serie.couleur });
+    }
+    const occupes = tous.map((p) => ({ x1: x(p.x) - 6, x2: x(p.x) + 6, y1: y(p.y) - 6, y2: y(p.y) + 6 }));
+    for (const p of tous.filter((point) => point.etiquette)) {
+      const nom = tracer(svg, "text", { class: "etiquette" }, p.nom);
+      const place = placerNom(x(p.x), y(p.y), nom.getComputedTextLength(), occupes, gauche, droite);
+      nom.setAttribute("x", place.x1);
+      nom.setAttribute("y", place.y2 - 3);
+      occupes.push(place);
+    }
+
+    // Pour le clavier, les points sont parcourus de gauche à droite
+    const ordonnes = [...tous].sort((a, b) => a.x - b.x);
+    return {
+      points: ordonnes.map((p) => ({
+        x: x(p.x), y: y(p.y), titre: p.nom, couleur: p.serie.couleur,
+        lignes: [{ couleur: p.serie.couleur, valeur: ecrire(p.y, options.y), nom: options.y.nom },
+                 { valeur: ecrire(p.x, options.x), nom: options.x.nom }],
+      })),
+      trouver: (sourisX, sourisY) =>
+        plusProche(ordonnes.map((p) => Math.hypot(x(p.x) - sourisX, y(p.y) - sourisY)), 0),
+      marquer: (calque, point) =>
+        tracer(calque, "circle", { class: "point choisi", cx: point.x, cy: point.y, r: 8, fill: point.couleur }),
+    };
+  });
+}
+
+
+// --- Barres horizontales -----------------------------------------------------------------
+
+/*
+ * options.barres  : [{nom, valeur, couleur, details: [{valeur, nom}]}]
+ * options.groupes : [{nom, couleur}] pour la légende
+ * options.repere  : {valeur, texte}, trait vertical en pointillés (un seuil, par exemple)
+ */
+function barChart(conteneur, options) {
+  const { barres, repere } = options;
+  const pas = 28, epaisseur = 16;
+
+  creerGraphique(conteneur, { ...options, legende: options.groupes, formeLegende: "carre" }, (svg, largeur) => {
+    const valeurs = barres.map((b) => b.valeur);
+    const min = Math.min(0, ...valeurs), max = Math.max(0, ...valeurs, repere ? repere.valeur : 0);
+    const colonne = Math.min(Math.max(...barres.map((b) => b.nom.length)) * 7.2 + 12, largeur * 0.42);
+    const placeNombre = 62;   // pour écrire la valeur au bout de la barre
+    const haut = repere ? 30 : 6;
+    const hauteur = haut + barres.length * pas + 6;
+    const x = echelle(min, max, colonne + (min < 0 ? placeNombre : 0), largeur - (max > 0 ? placeNombre : 8));
+
+    svg.setAttribute("height", hauteur);
+    const milieu = (i) => haut + i * pas + pas / 2;
+
+    barres.forEach((barre, i) => {
+      const debut = x(0), fin = x(barre.valeur), y = milieu(i) - epaisseur / 2;
+      const sens = barre.valeur < 0 ? -1 : 1;
+      const rayon = Math.min(4, Math.abs(fin - debut));
+      // Bout arrondi du côté de la valeur, droit du côté du zéro
+      tracer(svg, "path", {
+        fill: barre.couleur,
+        d: `M${debut},${y}H${fin - sens * rayon}Q${fin},${y} ${fin},${y + rayon}`
+          + `V${y + epaisseur - rayon}Q${fin},${y + epaisseur} ${fin - sens * rayon},${y + epaisseur}H${debut}Z`,
+      });
+      tracer(svg, "text", { class: "etiquette", x: 0, y: milieu(i) + 4 }, barre.nom);
+      tracer(svg, "text", {
+        class: "valeur", x: fin + sens * 7, y: milieu(i) + 4, "text-anchor": sens < 0 ? "end" : "start",
+      }, ecrire(barre.valeur, options));
+    });
+
+    tracer(svg, "line", { class: "axe", x1: x(0), x2: x(0), y1: haut, y2: hauteur - 6 });
+    if (repere) {
+      const aGauche = x(repere.valeur) > largeur * 0.6;
+      tracer(svg, "line", { class: "seuil", x1: x(repere.valeur), x2: x(repere.valeur), y1: haut - 8, y2: hauteur - 6 });
+      tracer(svg, "text", {
+        class: "titre-axe", x: x(repere.valeur) + (aGauche ? 4 : 0), y: 14,
+        "text-anchor": aGauche ? "end" : "middle",
+      }, repere.texte);
+    }
+
+    return {
+      points: barres.map((b, i) => ({
+        x: x(Math.max(b.valeur, 0)), y: milieu(i) - 14, ligne: i, titre: b.nom,
+        lignes: [{ couleur: b.couleur, valeur: ecrire(b.valeur, options), nom: options.nomValeur }, ...(b.details || [])],
+      })),
+      trouver: (_, sourisY) => Math.floor((sourisY - haut) / pas),
+      marquer: (calque, point) => tracer(calque, "rect", {
+        class: "ligne-choisie", x: 0, y: haut + point.ligne * pas + 1, width: largeur, height: pas - 2, rx: 3 }),
+    };
+  });
+}
