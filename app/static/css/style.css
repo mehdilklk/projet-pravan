@@ -214,13 +214,21 @@ footer { border-top: 1px solid var(--trait); background: var(--fiche); color: va
 .page > :first-child.fiche { margin-top: 0; }
 .fiche h3 + p { margin-top: 0.25rem; color: var(--encre-douce); font-size: 1rem; }
 
+/* À retenir : l'interprétation du résultat, en tête de chaque hypothèse */
+.retenir { padding: var(--e2) var(--e3); border-left: 4px solid var(--accent); border-radius: 0 var(--arrondi) var(--arrondi) 0; background: var(--accent-pale); }
+.retenir h2 { font-size: 1.125rem; letter-spacing: 0; }
+.retenir p { max-width: 95ch; margin-top: 0.25rem; }
+
 .limites { padding-left: 1.2rem; max-width: 80ch; margin-bottom: 0; }
 .limites li + li { margin-top: var(--e1); }
 
 /* Accueil : les trois hypothèses. Toute la carte est cliquable grâce à a::after. */
 .reponses { list-style: none; padding: 0; margin-bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e3); }
-.reponses li { position: relative; display: flex; flex-direction: column; align-items: start; gap: 0.75rem; padding: var(--e3); }
-.reponses li:hover { background: #fafcfc; }
+.reponses li { position: relative; display: flex; flex-direction: column; align-items: start; gap: 0.75rem; padding: var(--e3); transition: box-shadow 0.15s; }
+.reponses li:hover { box-shadow: 0 0 0 2px var(--accent), 0 8px 20px rgb(23 48 58 / 0.14); }
+.reponses li:hover a { text-decoration-thickness: 2px; }
+.reponses li:hover .fleche { translate: 0.25rem; }
+.fleche { display: inline-block; margin-left: 0.375rem; transition: translate 0.15s; }
 .reponses p { color: var(--encre-douce); font-size: 1rem; line-height: 1.5; }
 .reponses a { margin-top: auto; }
 .reponses a::after { content: ""; position: absolute; inset: 0; }
@@ -250,7 +258,10 @@ button { cursor: pointer; font-size: 1rem; }
 select:hover, button:hover { background-color: var(--accent-pale); }
 select:disabled { color: var(--encre-douce); background-color: var(--page); }
 
-.pays-choisis { list-style: none; display: flex; flex-wrap: wrap; gap: var(--e1); padding: 0; margin: var(--e2) 0 0; min-height: 2.5rem; }
+.aide { margin-top: var(--e1); font-size: 0.9375rem; color: var(--encre-douce); }
+.selection { display: flex; align-items: baseline; gap: var(--e2); margin-top: var(--e2); }
+#nb-pays { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pays-choisis { list-style: none; display: flex; flex-wrap: wrap; gap: var(--e1); padding: 0; margin: 0; min-height: 2.5rem; }
 .pays-choisis button { display: flex; align-items: center; gap: 0.5rem; padding: 0.3125rem 0.75rem; background: var(--page); border-color: var(--trait); }
 .pays-choisis button:hover { background: var(--accent-pale); }
 .en-attente { opacity: 0.5; }
@@ -300,9 +311,11 @@ a.badge:hover { background: var(--accent); color: white; }
 .badge.echec { color: white; background: #a8321f; border-color: #a8321f; }   /* plein : un échec se voit d'un coup d'œil */
 tr:has(.echec) > * { background: #fdf3f1; }
 
-.etiquettes { list-style: none; display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0; margin: 0; }
-.etiquettes li { white-space: nowrap; padding: 0.0625rem 0.5rem; border: 1px solid var(--trait); border-radius: 4px; background: var(--page); }
+.etiquettes { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem 0.625rem; padding: 0; margin: 0; }
+.etiquettes li { white-space: nowrap; padding: 0.125rem 0.625rem; border: 1px solid var(--trait); border-radius: 4px; background: var(--page); }
 summary + .etiquettes { margin-top: var(--e1); }
+#donnees-pays :is(th, td) { padding-block: 0.75rem; }
+#donnees-pays :is(th, td):nth-child(2), #donnees-journal :is(th, td):nth-child(4) { text-align: right; }   /* nombres */
 
 /* Journal : max-width: 0 empêche un long message d'élargir le tableau, il prend juste la place qui
    reste. Il tient sur une ligne, avec des points de suspension ; un clic l'affiche en entier. */
@@ -337,8 +350,14 @@ tbody th { min-width: 9rem; }
 /* Deux cartes voisines ont la même hauteur, et leurs graphiques sont alignés par le bas */
 .paire .graphique { height: calc(100% - var(--e2)); display: flex; flex-direction: column; }
 .paire .zone { margin-top: auto; }
+.paire:has(details[open]) .graphique { height: auto; }   /* un tableau ouvert n'étire pas la carte voisine */
 
 .legende { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; margin: 0.75rem 0 var(--e2); font-size: 0.9375rem; }
+/* Légende cliquable (onglet Explorer) : une série masquée est barrée */
+.legende button { padding: 0.125rem 0.5rem; border-color: var(--trait); font-size: 0.9375rem; }
+.legende button[aria-pressed="false"] { color: var(--encre-douce); text-decoration: line-through; background: var(--page); }
+.legende button[aria-pressed="false"] .repere { opacity: 0.3; }
+
 .zone { position: relative; margin-top: var(--e2); touch-action: pan-y; }
 /* pointer-events : la souris est suivie par .zone, voir activerSurvol() */
 .zone svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
@@ -357,6 +376,7 @@ tbody th { min-width: 9rem; }
 .fil { stroke: var(--encre-douce); }
 .regression { stroke-width: 2; }
 .seuil { stroke: var(--encre-douce); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.evenement { stroke: var(--encre); stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.55; }
 .survol { pointer-events: none; }
 .repere-vertical { stroke: var(--encre); }
 .ligne-choisie { fill: var(--encre); opacity: 0.07; }
@@ -387,7 +407,7 @@ tbody th { min-width: 9rem; }
 summary { cursor: pointer; font-size: 0.9375rem; color: var(--accent); padding-block: 0.125rem; width: fit-content; }
 summary:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .graphique details { margin-top: 0.25rem; }
-.graphique .tableau { margin-top: var(--e1); }
+.graphique .tableau { margin-top: var(--e1); max-height: 20rem; }
 
 /* --- Chargement et erreurs ------------------------------------------------------------------------------------ */
 

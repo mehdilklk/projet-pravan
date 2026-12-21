@@ -15,8 +15,19 @@ const GROUPES = {
 
 const trouver = (id) => document.getElementById(id);
 
+// Dates clés, marquées sur les graphiques par année. mois : position sur la courbe mensuelle du Brent.
+const EVENEMENTS = [
+  { x: 2008, mois: 2008 + 8 / 12, nom: "Crise financière", court: "Crise" },
+  { x: 2014, mois: 2014 + 6 / 12, nom: "Chute du Brent", court: "Chute" },
+  { x: 2020, mois: 2020 + 2 / 12, nom: "Covid-19", court: "Covid" },
+];
+
 // Écrit une phrase, avec la typographie française
 const ecrireTexte = (id, texte) => { trouver(id).textContent = typographie(texte); };
+
+// Même chose, avec les passages entre ** en gras
+const ecrireAvecGras = (id, texte) => trouver(id).replaceChildren(
+  ...texte.split("**").map((morceau, i) => (i % 2 ? creer("strong", {}, morceau) : typographie(morceau))));
 
 // Volumes : l'API donne des barils par jour, toute l'application affiche des milliers
 const UNITE = "milliers de barils par jour";
@@ -174,12 +185,12 @@ async function remplirAccueil() {
   const production = (await lireApi(`/api/production?pays=${codes}&debut=2000`)).data;
 
   // Le ton suit les trois verdicts, calculés par l'API
-  ecrireTexte("accueil-reponse", "Nos données ne permettent pas de l'affirmer."
-    + ` La croissance des producteurs n'est pas liée de façon significative au prix du Brent (H1 ${h1.verdict}).`
-    + " Une forte rente ne va pas avec un développement humain plus élevé, mais pas non plus avec un niveau"
-    + ` nettement plus bas que prévu (H2 ${h2.verdict}). Les producteurs historiques perdent des parts face aux`
-    + ` nouveaux, qui ne remplacent que ${nombre(h3.depuis_le_sommet.compensation)} % des volumes perdus depuis`
-    + ` 2008-2010 (H3 ${h3.verdict}).`);
+  ecrireAvecGras("accueil-reponse", "**Nos données ne permettent pas de l'affirmer.**"
+    + " La croissance des producteurs **n'est pas liée de façon significative au prix du Brent**"
+    + ` (H1 ${h1.verdict}). Une forte rente **ne va pas avec un développement humain plus élevé**, mais pas non plus`
+    + ` avec un niveau nettement plus bas que prévu (H2 ${h2.verdict}). Les producteurs historiques`
+    + ` **perdent des parts face aux nouveaux**, qui ne remplacent que ${nombre(h3.depuis_le_sommet.compensation)} %`
+    + ` des volumes perdus depuis 2008-2010 (H3 ${h3.verdict}).`);
   afficherPerimetre("accueil", `sur les ${pays.length} pays d'Afrique, ${codes.length} sont des producteurs, car ils`
     + " extraient au moins 10 milliers de barils par jour en 2025.");
 
@@ -205,6 +216,7 @@ async function remplirAccueil() {
       + ` ${nouveaux.length} nouveaux : ${enumerer(nouveaux.map((s) => s.nom))}.`,
     description: "Aires empilées de 2000 à 2025, une couche par grand producteur.",
     source: `EIA, ${codes.length} pays producteurs`, annees, couches, hauteur: 400,
+    evenements: EVENEMENTS,
     tableau: {
       colonnes: ["Année", ...couches.map((c) => c.nom)],
       lignes: annees.map((annee, i) => [annee, ...couches.map((c) => nombre(c.valeurs[i]))]),
@@ -227,7 +239,8 @@ async function remplirAccueil() {
   ];
   trouver("accueil-hypotheses").replaceChildren(...lignes.map(([nom, h, resume]) =>
     creer("li", {}, creerVerdict(h.verdict), creer("h3", {}, h.question), creer("p", {}, resume),
-      creer("a", { href: "#" + nom, "aria-label": "Voir l'analyse : " + h.question }, "Voir l'analyse"))));
+      creer("a", { href: "#" + nom, "aria-label": "Voir l'analyse : " + h.question }, "Voir l'analyse",
+        creer("span", { class: "fleche" }, "→")))));
 
   trouver("accueil-donnees").replaceChildren(
     `Ces résultats reposent sur ${nombre(stats.lignes_collectees.total)} données, collectées par nos scripts`
@@ -247,6 +260,7 @@ const [CROISSANCE, RENTE] = ["NY.GDP.MKTP.KD.ZG", "NY.GDP.PETR.RT.ZS"];
 // Un pays garde sa couleur (1 à 6) tant qu'il est affiché.
 const choixDeDepart = () => ({
   indicateur: PRODUCTION, debut: 2000, fin: 2025, base100: false,
+  masquees: new Set(),   // noms des courbes masquées par un clic dans la légende
   pays: [{ code: "DZA", couleur: 1 }, { code: "NGA", couleur: 2 },
          { code: "AGO", couleur: 3 }, { code: "GHA", couleur: 4 }],
 });
@@ -334,11 +348,15 @@ function accorderFiltres() {
   trouver("choix-debut").value = choix.debut;
   trouver("choix-fin").value = choix.fin;
 
+  ecrireTexte("periode-possible", `Données disponibles de ${premiere} à ${derniere}. La première année doit`
+    + " précéder la dernière.");
+
   // La croissance et la rente sont déjà des pourcentages : les mettre en base 100 n'a pas de sens
   const possible = choix.indicateur !== CROISSANCE && choix.indicateur !== RENTE;
   choix.base100 = choix.base100 && possible;
   trouver("choix-echelle").disabled = !possible;
   trouver("choix-echelle").value = choix.base100 ? "base100" : "valeurs";
+  trouver("choix-echelle").options[1].textContent = `Base 100 en ${choix.debut}`;
 }
 
 // Redessine l'onglet après un changement. L'ancien graphique reste visible, atténué, en attendant.
@@ -378,11 +396,13 @@ function afficherPaysChoisis() {
       repere, nomsPays[p.code] + " ×");
     bouton.addEventListener("click", () => {
       choix.pays = choix.pays.filter((autre) => autre !== p);
+      choix.masquees.delete(nomsPays[p.code]);
       actualiserExplorer();
       trouver("choix-pays").focus();   // le bouton disparaît : le clavier reprend ici
     });
     return creer("li", {}, bouton);
   }));
+  ecrireTexte("nb-pays", `${choix.pays.length} / ${MAX_PAYS} pays`);
   const complet = choix.pays.length >= MAX_PAYS;
   trouver("choix-pays").disabled = complet;
   trouver("choix-pays").options[0].textContent = complet ? "Six pays au maximum" : "Choisir…";
@@ -422,6 +442,9 @@ function dessinerSeries(zone, { data, meta }) {
   zone.replaceChildren();
   if (pleines.length > 0) {
     const annees = [...new Set(pleines.flatMap((s) => s.points.map((p) => p.x)))].sort();
+    if (pleines.every((s) => choix.masquees.has(s.nom))) {
+      choix.masquees.clear();   // il reste toujours au moins une courbe visible
+    }
     lineChart(zone, {
       niveau: "h2", titre: meta.libelle + (choix.base100 ? `, base 100 en ${choix.debut}` : ""),
       sousTitre: choix.base100
@@ -429,7 +452,9 @@ function dessinerSeries(zone, { data, meta }) {
           + ` dans l'infobulle et le tableau (${unite}).`
         : "Unité : " + unite,
       description: `Courbes pour ${pleines.map((s) => s.nom).join(", ")}.`,
-      source: meta.source, series: pleines, hauteur: 400,
+      source: meta.source, series: pleines, hauteur: 380,
+      evenements: EVENEMENTS, masquees: choix.masquees,
+      reference: choix.base100 ? { valeur: 100, texte: `100 = niveau de ${choix.debut}` } : null,
       // L'axe contient zéro, sauf pour l'IDH, dont les variations seraient invisibles
       inclure: choix.indicateur === "IDH" ? [] : [0],
       tableau: {
@@ -461,7 +486,8 @@ function dessinerBrent({ data, meta }) {
   trouver("explorer-brent").replaceChildren();
   lineChart(trouver("explorer-brent"), {
     niveau: "h2", titre: "Le prix du Brent sur la même période", sousTitre: "Moyenne mensuelle, en dollars par baril",
-    description: "Courbe du prix mensuel.", source: meta.source, hauteur: 240, ecart: 1 / 12,
+    description: "Courbe du prix mensuel.", source: meta.source, hauteur: 320, ecart: 1 / 12,
+    evenements: EVENEMENTS.map((e) => ({ ...e, x: e.mois })),
     formatX: (x) => mois.find((b) => b.x === x).nom,
     series: [{ nom: "Brent", couleur: "var(--brent)", points: mois }],
     tableau: { colonnes: ["Mois", "Prix moyen (dollars)"], lignes: mois.map((b) => [b.nom, nombre(b.y, 2)]) },
@@ -521,7 +547,8 @@ async function remplirH1() {
       titre: `${g.nom} : corrélation de ${nombre(g.test.spearman, 2)}`,
       sousTitre: "Écart à la moyenne, en écarts-types",
       description: "Variation du Brent et croissance du PIB, de 2000 à 2025.",
-      source: "EIA et Banque mondiale, " + CALCULS, hauteur: 280, signe: true, inclure: echelleCommune,
+      source: "EIA et Banque mondiale, " + CALCULS, hauteur: 300, signe: true, inclure: echelleCommune,
+      evenements: EVENEMENTS,
       series: [
         { nom: "Variation du Brent", couleur: "var(--brent)", points: ecartsBrent },
         { nom: "Croissance du PIB", couleur: g.couleur, points: centrerReduire(h1.series, g.champ) },
@@ -620,6 +647,10 @@ async function remplirH2() {
       qui: "Pays à forte rente au-dessus", detail: noms(dessus) },
   ]);
 
+  ecrireTexte("h2-retenir", "Le pétrole ne garantit pas un bon développement humain, mais il ne l'empêche pas non plus."
+    + ` À revenu égal, ${dessous.length} pays à forte rente sur ${h2.a_revenu_egal.forte_rente.n} ont un IDH plus bas que`
+    + ` prévu, et ${dessus.length} un IDH plus haut.`);
+
   // Seuls les pays à forte rente ont leur nom écrit. Les autres sont trop serrés près de 0 % :
   // leur nom s'affiche au survol.
   const sansForteRente = h2.pays.filter((p) => !p.forte_rente);
@@ -714,7 +745,7 @@ async function remplirH3() {
     titre: "La production recule depuis 2010",
     sousTitre: "En " + UNITE,
     description: "Aires empilées de 2000 à 2025 : producteurs historiques, puis nouveaux producteurs.",
-    source, annees: h3.series.map((s) => s.annee), hauteur: 300,
+    source, annees: h3.series.map((s) => s.annee), hauteur: 320, evenements: EVENEMENTS,
     couches: [couche("historique", "Historiques"), couche("nouveau", "Nouveaux")],
     tableau: {
       colonnes: ["Année", `Historiques (${UNITE})`, "Nouveaux", "Très petits",
@@ -728,7 +759,7 @@ async function remplirH3() {
   lineChart(trouver("h3-part"), {
     titre: "La part des nouveaux progresse",
     sousTitre: "En % de la production africaine",
-    description: "Courbe de la part des nouveaux producteurs, de 2000 à 2025.", source, decimales: 1, hauteur: 300,
+    description: "Courbe de la part des nouveaux producteurs, de 2000 à 2025.", source, decimales: 1, hauteur: 320, evenements: EVENEMENTS,
     series: [{ nom: "pour les nouveaux", couleur: GROUPES.nouveau.couleur,
       points: h3.series.map((s) => ({ x: s.annee, y: s.parts.nouveau, texte: nombre(s.parts.nouveau, 1) + " %" })) }],
     tableau: { colonnes: ["Année", "Part des nouveaux (%)"], lignes: h3.series.map((s) => [s.annee, nombre(s.parts.nouveau, 1)]) },
@@ -817,16 +848,19 @@ async function remplirDonnees() {
   // Pourquoi le nombre de pays change d'un onglet à l'autre
   const producteursH2 = h2.pays.filter((p) => p.statut !== "non_producteur");
   const avecPib = (liste) => liste.filter((p) => p.ecart_idh !== null).length;
+  const phrases = (...liste) => creer("div", {}, ...liste.map((phrase) => creer("p", {}, phrase)));   // une par ligne
   trouver("donnees-effectifs").replaceChildren(creerTableau(["Onglet", "Pays étudiés", "Pourquoi"], [
     ["Accueil", `${nbProducteurs} producteurs`, "Tous les producteurs."],
     ["Explorer", `${pays.length} pays`, "Tous les pays d'Afrique."],
     ["H1", `${h1.echantillon.producteurs.length} producteurs et ${h1.echantillon.non_producteurs.length} non-producteurs`,
-      "Il faut 20 années de croissance connue et, pour un producteur, 20 années au-dessus du seuil. Ces producteurs"
-      + ` ne sont pas les ${historiques.length} historiques : le Tchad en fait partie, le Soudan du Sud non.`],
+      phrases("Il faut 20 années de croissance connue.", "Un producteur doit aussi avoir 20 années au-dessus du seuil.",
+        `Ce ne sont pas les ${historiques.length} historiques : le Tchad en fait partie, le Soudan du Sud non.`)],
     ["H2", `${h2.pays.length} pays, dont ${producteursH2.length} producteurs`,
-      `L'IDH de la Somalie n'est publié que depuis 2022. À revenu égal, il reste ${avecPib(h2.pays)} pays, dont`
-      + ` ${avecPib(producteursH2)} producteurs, car le PIB par habitant manque pour le Soudan du Sud et l'Érythrée.`],
-    ["H3", `${nbProducteurs} producteurs`, `Tous les producteurs, sur ${h3.pays.length} lignes, car les deux Soudans sont réunis.`],
+      phrases("L'IDH de la Somalie n'est publié que depuis 2022.",
+        `À revenu égal, il reste ${avecPib(h2.pays)} pays, dont ${avecPib(producteursH2)} producteurs.`,
+        "Le PIB par habitant manque pour le Soudan du Sud et l'Érythrée.")],
+    ["H3", `${nbProducteurs} producteurs`, phrases("Tous les producteurs.",
+      `Le graphique par pays a ${h3.pays.length} lignes, car les deux Soudans sont réunis.`)],
   ]));
 
   // Journal : le résultat en badge. Un message long tient sur une ligne, que l'on peut déplier.

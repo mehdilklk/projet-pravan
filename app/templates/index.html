@@ -71,7 +71,11 @@
             </label>
             <button type="button" id="reinitialiser">Réinitialiser</button>
           </form>
-          <ul class="pays-choisis" id="pays-choisis" aria-label="Pays affichés"></ul>
+          <p class="aide" id="periode-possible"></p>
+          <div class="selection">
+            <strong id="nb-pays" role="status"></strong>
+            <ul class="pays-choisis" id="pays-choisis" aria-label="Pays affichés"></ul>
+          </div>
         </div>
         <div id="explorer-graphique" aria-live="polite"></div>
         <div id="explorer-brent"></div>
@@ -88,7 +92,10 @@
         <div id="h1-duel" class="duel"></div>
       </div>
       <div class="page">
-        <p>Si le pétrole tirait la croissance, le lien devrait être plus fort dans les pays qui en produisent. Or il ne l'est pas. Le Brent monte et baisse avec l'économie mondiale, et celle-ci touche tous les pays.</p>
+        <div class="retenir">
+          <h2>À retenir</h2>
+          <p>Si le pétrole tirait la croissance, le lien devrait être plus fort dans les pays qui en produisent. Or il ne l'est pas. Le Brent monte et baisse avec l'économie mondiale, et celle-ci touche tous les pays.</p>
+        </div>
         <h2>Le Brent et la croissance, année par année</h2>
         <p>Pour comparer deux grandeurs très différentes sur un seul axe, chaque courbe montre l'écart à sa propre moyenne, en écarts-types. À 0, l'année est dans la moyenne.</p>
         <div class="paire" id="h1-courbes"></div>
@@ -113,8 +120,12 @@
         <div id="h2-duel" class="duel"></div>
       </div>
       <div class="page">
-        <p>La rente pétrolière est la valeur du pétrole produit moins son coût de production, en pourcentage du PIB. L'indice de développement humain (IDH) combine la santé, l'éducation et le revenu, de 0 à 1.</p>
+        <div class="retenir">
+          <h2>À retenir</h2>
+          <p id="h2-retenir"></p>
+        </div>
         <h2>Rente et IDH</h2>
+        <p>La rente pétrolière est la valeur du pétrole produit moins son coût de production, en pourcentage du PIB. L'indice de développement humain (IDH) combine la santé, l'éducation et le revenu, de 0 à 1.</p>
         <div id="h2-nuage"></div>
         <h2>À revenu égal</h2>
         <p>Un pays riche a presque toujours un IDH plus élevé. Nous calculons donc l'IDH attendu pour le revenu de chaque pays, puis l'écart avec son IDH réel. Un écart négatif signifie que le revenu du pays ne se retrouve pas dans la santé et l'éducation.</p>
@@ -136,7 +147,10 @@
         <div id="h3-duel" class="duel"></div>
       </div>
       <div class="page">
-        <p id="h3-compensation"></p>
+        <div class="retenir">
+          <h2>À retenir</h2>
+          <p id="h3-compensation"></p>
+        </div>
         <h2>La production africaine depuis 2000</h2>
         <p id="h3-entrees"></p>
         <div class="paire">
