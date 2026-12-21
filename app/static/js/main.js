@@ -112,7 +112,7 @@ window.addEventListener("hashchange", () => {
 
 // Le mot du verdict, avec un rond plein, à moitié plein ou vide
 function creerVerdict(verdict) {
-  const symbole = { "confirmée": "plein", "nuancée": "moitie" }[verdict] || "vide";
+  const symbole = { "confirmée": "plein", "nuancée": "moitie" }[verdict] || "vide";   // et sa teinte, dans style.css
   return creer("span", { class: "verdict " + symbole }, verdict[0].toUpperCase() + verdict.slice(1));
 }
 
@@ -543,7 +543,7 @@ async function remplirH1() {
     titre: "Quand le Brent augmente, la croissance suit-elle ?",
     sousTitre: "Chaque point est une année. La droite de régression résume la tendance de chaque groupe.",
     description: "Variation du Brent et croissance moyenne du PIB, de 2000 à 2025.",
-    source: "EIA et Banque mondiale, " + CALCULS, series,
+    source: "EIA et Banque mondiale, " + CALCULS, series, nomsDecales: true,
     droites: groupes.map((g) => ({ serie: series.find((s) => s.nom === g.nom), ...g.droite })),
     x: { titre: "Variation annuelle du Brent (%)", nom: "% de variation du Brent", decimales: 1, signe: true },
     y: { titre: "Croissance moyenne du PIB (%)", nom: "% de croissance du PIB", decimales: 1, signe: true },
@@ -620,16 +620,18 @@ async function remplirH2() {
       qui: "Pays à forte rente au-dessus", detail: noms(dessus) },
   ]);
 
-  // Noms écrits sur le nuage : les pays à forte rente, et les deux extrêmes des autres pays
-  const sansForteRente = h2.pays.filter((p) => !p.forte_rente).sort((a, b) => a.idh - b.idh);
-  const extremes = [sansForteRente[0], sansForteRente[sansForteRente.length - 1]];
-  const versPoint = (p) => ({ x: p.rente_moyenne, y: p.idh, nom: p.nom, etiquette: p.forte_rente || extremes.includes(p) });
+  // Seuls les pays à forte rente ont leur nom écrit. Les autres sont trop serrés près de 0 % :
+  // leur nom s'affiche au survol.
+  const sansForteRente = h2.pays.filter((p) => !p.forte_rente);
+  const presDeZero = h2.pays.filter((p) => p.rente_moyenne < 1);
+  const versPoint = (p) => ({ x: p.rente_moyenne, y: p.idh, nom: p.nom, etiquette: p.forte_rente });
   trouver("h2-nuage").replaceChildren();
   scatterChart(trouver("h2-nuage"), {
     titre: "Beaucoup de pétrole ne garantit pas un IDH élevé",
-    sousTitre: `Chaque point est un pays africain (${h2.pays.length} pays)`,
+    sousTitre: `Chaque point est un pays africain (${h2.pays.length} pays). ${presDeZero.length} d'entre eux ont une`
+      + " rente inférieure à 1 % : passez la souris sur un point pour lire son nom.",
     description: "Rente pétrolière moyenne et indice de développement humain en 2021.",
-    source: "Banque mondiale (rente), PNUD (IDH)", hauteur: 460,
+    source: "Banque mondiale (rente), PNUD (IDH)", hauteur: 480,
     series: [{ ...autres, points: sansForteRente.map(versPoint) },
              { ...forteRente, points: h2.pays.filter((p) => p.forte_rente).map(versPoint) }],
     x: { titre: "Rente pétrolière moyenne, 2000-2021 (% du PIB)", nom: "% du PIB de rente", decimales: 1 },
@@ -646,7 +648,7 @@ async function remplirH2() {
     titre: "Les pays à forte rente sont des deux côtés",
     sousTitre: `Écart entre l'IDH réel et l'IDH attendu en 2021, pour ${producteurs.length} producteurs`,
     description: "Barres classées du meilleur écart au plus mauvais.", source: SOURCE_CALCULS,
-    decimales: 3, signe: true, nomValeur: "d'écart",
+    decimales: 3, signe: true, nomValeur: "d'écart", cotes: ["Sous l'IDH attendu", "Au-dessus"],
     groupes: [{ ...autres, nom: "Autres producteurs" }, forteRente],
     barres: producteurs.map((p) => ({
       nom: p.nom, valeur: p.ecart_idh, couleur: (p.forte_rente ? forteRente : autres).couleur,
@@ -743,7 +745,7 @@ async function remplirH3() {
     titre: "En volume : ce que chaque groupe a gagné ou perdu",
     sousTitre: `En ${UNITE}, jusqu'à ${fin}`,
     description: "Quatre barres, selon le groupe et la période de départ.", source,
-    signe: true, nomValeur: "de variation", groupes: legende, barres: volumes,
+    signe: true, nomValeur: "de variation", groupes: legende, barres: volumes, cotes: ["Pertes", "Gains"],
     tableau: { colonnes: ["Groupe", `Variation (${UNITE})`],
       lignes: volumes.map((b) => [b.nom, nombreSigne(b.valeur)]) },
   });
@@ -765,7 +767,7 @@ async function remplirH3() {
     titre: `Chez les historiques, plus fort recul : ${historiques[0].nom}, plus forte hausse : ${historiques[historiques.length - 1].nom}`,
     sousTitre: `Variation de la production entre ${depuisDebut} et ${fin}, en ${UNITE}`,
     description: "Barres classées de la plus forte baisse à la plus forte hausse.", source,
-    signe: true, nomValeur: "de variation", groupes: legende,
+    signe: true, nomValeur: "de variation", groupes: legende, cotes: ["Pertes", "Gains"],
     barres: h3.pays.map((p) => ({
       nom: p.nom, valeur: p.variation_volume / 1000, couleur: GROUPES[p.statut].couleur,
       details: [{ valeur: milliers(p.volume_avant), nom: "en " + depuisDebut }, { valeur: milliers(p.volume_apres), nom: "en " + fin },
@@ -830,7 +832,7 @@ async function remplirDonnees() {
   // Journal : le résultat en badge. Un message long tient sur une ligne, que l'on peut déplier.
   const badge = (texte, classe) => creer("span", { class: "badge " + classe }, texte);
   const resultats = {
-    succes: () => badge("Réussi", "reussi"), erreur: () => badge("Échec", "echec"), en_cours: () => badge("En cours", ""),
+    succes: () => badge("✓ Réussi", "reussi"), erreur: () => badge("✕ Échec", "echec"), en_cours: () => badge("En cours", ""),
   };
   const message = (texte) => (texte === null || texte.length <= 60 ? texte
     : creer("details", { class: "message" }, creer("summary", {}, texte)));

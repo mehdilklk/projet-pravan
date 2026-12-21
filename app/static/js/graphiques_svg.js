@@ -17,6 +17,7 @@
  */
 
 const ESPACE_SVG = "http://www.w3.org/2000/svg";
+const ESPACE_FINE = "\u202f";   // espace fine insécable, entre les milliers
 let nbGraphiques = 0;   // sert à numéroter les graphiques
 
 
@@ -48,7 +49,16 @@ function tracer(parent, balise, attributs = {}, texte = "") {
   for (const [nom, valeur] of Object.entries(attributs)) {
     element.setAttribute(nom, valeur);
   }
-  element.textContent = typographie(texte);
+  // L'espace fine des milliers ("10 000") ne fait que 2 pixels dans cette taille de texte :
+  // on l'élargit de 2 pixels en décalant le groupe de chiffres suivant (dx)
+  const [debut, ...suite] = typographie(texte).split(ESPACE_FINE);
+  element.textContent = debut;
+  for (const chiffres of suite) {
+    const groupe = document.createElementNS(ESPACE_SVG, "tspan");
+    groupe.setAttribute("dx", 2);
+    groupe.textContent = ESPACE_FINE + chiffres;
+    element.append(groupe);
+  }
   parent.append(element);
   return element;
 }
@@ -126,7 +136,7 @@ function creerGraphique(conteneur, options, dessiner) {
   if (options.legende && options.legende.length > 1) {
     const liste = creer("ul", { class: "legende" });
     for (const serie of options.legende) {
-      const repere = creer("span", { class: "repere " + (options.formeLegende || "ligne") });
+      const repere = creer("span", { class: "repere " + (serie.forme || options.formeLegende || "ligne") });
       repere.style.background = serie.couleur;
       liste.append(creer("li", {}, repere, serie.nom));
     }
@@ -255,6 +265,9 @@ function creerTableau(colonnes, lignes) {
     creer("table", {}, creer("thead", {}, entete), creer("tbody", {}, ...corps)));
 }
 
+// Distance minimale, en pixels, entre deux noms écrits l'un sous l'autre à droite d'un graphique
+const ECART_NOMS = 24;
+
 // Largeur en pixels du plus long des noms, mesurée par le navigateur
 function largeurNoms(svg, noms) {
   const essai = tracer(svg, "text", { class: "etiquette" });
@@ -270,7 +283,9 @@ function largeurNoms(svg, noms) {
 function tracerAxeY(svg, axe, y, gauche, droite, signe) {
   for (const valeur of axe.graduations) {
     const estZero = Math.abs(valeur) < 1e-9;
-    tracer(svg, "line", { class: estZero ? "axe" : "grille", x1: gauche, x2: droite, y1: y(valeur), y2: y(valeur) });
+    // Le 0 est un simple axe s'il est en bas, un trait bien visible s'il sépare le positif du négatif
+    const classe = !estZero ? "grille" : axe.min < 0 ? "zero" : "axe";
+    tracer(svg, "line", { class: classe, x1: gauche, x2: droite, y1: y(valeur), y2: y(valeur) });
     tracer(svg, "text", { class: "graduation", x: gauche - 8, y: y(valeur) + 4, "text-anchor": "end" },
       ecrire(valeur, { decimales: axe.decimales, signe }));
   }
@@ -322,7 +337,7 @@ function lineChart(conteneur, options) {
       .map((s) => ({ nom: s.nom, fin: s.points[s.points.length - 1] }))
       .sort((a, b) => a.fin.y - b.fin.y);
     const lisibles = largeur >= 620 && series.length > 1 && series.length <= 4
-      && bouts.every((b, i) => b.fin.x === xMax && (i === 0 || y(bouts[i - 1].fin.y) - y(b.fin.y) > 16));
+      && bouts.every((b, i) => b.fin.x === xMax && (i === 0 || y(bouts[i - 1].fin.y) - y(b.fin.y) >= ECART_NOMS));
     const droite = largeur - (lisibles ? largeurNoms(svg, bouts.map((b) => b.nom)) + 18 : 20);
     // Une seule année : on élargit l'intervalle pour ne pas diviser par zéro
     const x = echelle(xMin, xMax === xMin ? xMin + 1 : xMax, gauche, droite);
@@ -389,9 +404,9 @@ function stackedArea(conteneur, options) {
       const axe = calculerAxe(0, Math.max(...totaux));
       const nomsEnFace = largeur >= 620;
       svg.closest("figure").querySelector(".legende").hidden = nomsEnFace;
-      const ecartNoms = 16;   // espace entre le graphique et les noms
+      const place = 34;   // entre le graphique et les noms : un vide, puis le carré de couleur
       const haut = 16, bas = hauteur - 36, gauche = 58;
-      const droite = largeur - (nomsEnFace ? largeurNoms(svg, couches.map((c) => c.nom)) + ecartNoms : 20);
+      const droite = largeur - (nomsEnFace ? largeurNoms(svg, couches.map((c) => c.nom)) + place : 20);
       const x = echelle(annees[0], annees[annees.length - 1], gauche, droite);
       const y = echelle(axe.min, axe.max, bas, haut);
 
@@ -409,10 +424,11 @@ function stackedArea(conteneur, options) {
         const retour = annees.map((a, i) => `${x(a).toFixed(1)},${y(dessous[i]).toFixed(1)}`).reverse();
         tracer(groupe, "path", { class: "couche", d: `M${aller.join("L")}L${retour.join("L")}Z`, fill: couche.couleur });
 
-        if (nomsEnFace) {   // au moins 17 pixels au-dessus du nom précédent
+        if (nomsEnFace) {   // en face de sa couche, ou plus haut si le nom précédent est trop près
           const fin = annees.length - 1;
-          hauteurNom = Math.min(y((dessous[fin] + dessus[fin]) / 2) + 4, hauteurNom - 17);
-          tracer(svg, "text", { class: "etiquette", x: droite + ecartNoms, y: hauteurNom }, couche.nom);
+          hauteurNom = Math.min(y((dessous[fin] + dessus[fin]) / 2) + 4, hauteurNom - ECART_NOMS);
+          tracer(svg, "rect", { x: droite + 14, y: hauteurNom - 10, width: 11, height: 11, rx: 2, fill: couche.couleur });
+          tracer(svg, "text", { class: "etiquette", x: droite + place, y: hauteurNom }, couche.nom);
         }
         dessous = dessus;
       }
@@ -435,18 +451,19 @@ function stackedArea(conteneur, options) {
 // Cherche où écrire un nom : tout autour du point, de plus en plus loin. Renvoie la première
 // place qui ne touche ni un point, ni une droite, ni un autre nom. S'il n'y en a aucune, renvoie
 // undefined : le nom n'est pas écrit, mais il reste dans l'infobulle et dans le tableau.
-function placerNom(x, y, longueur, occupes, cadre) {
-  for (const d of [10, 20, 32, 46, 60]) {
+// À distance égale, on préfère une place qui ne coupe pas une ligne de la grille.
+function placerNom(x, y, longueur, occupes, cadre, distances) {
+  const touche = (a, b, vide) => a.x1 < b.x2 + vide && a.x2 > b.x1 - vide && a.y1 < b.y2 + vide && a.y2 > b.y1 - vide;
+  for (const d of distances) {
     const places = [[x + d, y - 7], [x - d - longueur, y - 7],                  // à droite, à gauche
       [x - longueur / 2, y - d - 13], [x - longueur / 2, y + d - 1],            // au-dessus, au-dessous
       [x + d * 0.7, y - d * 0.7 - 13], [x + d * 0.7, y + d * 0.7 - 1],          // en diagonale
       [x - d * 0.7 - longueur, y - d * 0.7 - 13], [x - d * 0.7 - longueur, y + d * 0.7 - 1]]
       .map(([x1, y1]) => ({ x1, x2: x1 + longueur, y1, y2: y1 + 14, loin: d > 10 }));
-    const trouvee = places.find((a) => a.x1 >= cadre.gauche && a.x2 <= cadre.droite && a.y1 >= cadre.haut
-      && a.y2 <= cadre.bas   // et 2 pixels de vide tout autour :
-      && !occupes.some((b) => a.x1 < b.x2 + 2 && a.x2 > b.x1 - 2 && a.y1 < b.y2 + 2 && a.y2 > b.y1 - 2));
-    if (trouvee) {
-      return trouvee;
+    const libres = places.filter((a) => a.x1 >= cadre.gauche && a.x2 <= cadre.droite && a.y1 >= cadre.haut
+      && a.y2 <= cadre.bas && !occupes.some((b) => touche(a, b, 2)));   // 2 pixels de vide autour
+    if (libres.length > 0) {
+      return libres.find((a) => !cadre.lignes.some((ligne) => a.y1 < ligne && a.y2 > ligne)) || libres[0];
     }
   }
 }
@@ -454,17 +471,21 @@ function placerNom(x, y, longueur, occupes, cadre) {
 /*
  * options.series  : [{nom, couleur, points: [{x, y, nom, etiquette}]}]
  *   etiquette: true écrit le nom du point sur le graphique (à réserver aux points importants).
+ * options.nomsDecales : true pour écarter les noms de leur point, reliés par un trait fin
  * options.droites : [{serie, pente, constante}], droite de régression de chaque série
  * options.x et options.y : {titre, nom, decimales, signe}, titre de l'axe et nom dans l'infobulle.
  */
 function scatterChart(conteneur, options) {
   const { series, droites = [], hauteur = 420 } = options;
+  // Légende : pour chaque série, un rond pour ses points, puis un trait pour sa droite
+  const legende = series.flatMap((s) => [s, ...droites.filter((d) => d.serie === s).map(() => ({
+    nom: "Tendance des " + s.nom.toLowerCase(), couleur: s.couleur, forme: "ligne" }))]);
 
-  creerGraphique(conteneur, { ...options, legende: series, formeLegende: "rond" }, (svg, largeur) => {
+  creerGraphique(conteneur, { ...options, legende, formeLegende: "rond" }, (svg, largeur) => {
     const tous = series.flatMap((s) => s.points.map((p) => ({ ...p, serie: s })));
     const axeX = calculerAxe(Math.min(...tous.map((p) => p.x)), Math.max(...tous.map((p) => p.x)), largeur < 520 ? 4 : 8);
     const axeY = calculerAxe(Math.min(...tous.map((p) => p.y)), Math.max(...tous.map((p) => p.y)));
-    const haut = 34, bas = hauteur - 52, gauche = 58, droite = largeur - 20;
+    const haut = 40, bas = hauteur - 52, gauche = 58, droite = largeur - 20;
     const x = echelle(axeX.min, axeX.max, gauche, droite);
     const y = echelle(axeY.min, axeY.max, bas, haut);
 
@@ -472,7 +493,7 @@ function scatterChart(conteneur, options) {
     tracerAxeY(svg, axeY, y, gauche - 8, droite, options.y.signe);   // 8 : place des points en x = 0
     for (const valeur of axeX.graduations) {
       if (Math.abs(valeur) < 1e-9 && axeX.min < 0) {
-        tracer(svg, "line", { class: "axe", x1: x(0), x2: x(0), y1: haut, y2: bas });
+        tracer(svg, "line", { class: "zero", x1: x(0), x2: x(0), y1: haut, y2: bas });
       }
       tracer(svg, "text", { class: "graduation", x: x(valeur), y: bas + 20, "text-anchor": "middle" },
         ecrire(valeur, { decimales: axeX.decimales, signe: options.x.signe }));
@@ -498,8 +519,11 @@ function scatterChart(conteneur, options) {
       tracer(svg, "circle", { class: "point", cx: x(p.x), cy: y(p.y), r: 5.5, fill: p.serie.couleur });
     }
     occupes.push(...tous.map((p) => ({ x1: x(p.x) - 7, x2: x(p.x) + 7, y1: y(p.y) - 7, y2: y(p.y) + 7 })));
-    for (const p of tous.filter((point) => point.etiquette)) {
-      const place = placerNom(x(p.x), y(p.y), largeurNoms(svg, [p.nom]), occupes, { gauche, droite, haut, bas: bas + 8 });
+    // Les noms les plus longs d'abord : ce sont les plus difficiles à placer
+    for (const p of tous.filter((point) => point.etiquette).sort((a, b) => b.nom.length - a.nom.length)) {
+      const place = placerNom(x(p.x), y(p.y), largeurNoms(svg, [p.nom]), occupes,
+        { gauche, droite, haut, bas: bas + 8, lignes: axeY.graduations.map(y) },
+        options.nomsDecales ? [24, 34, 46, 60] : [10, 20, 32, 46, 60]);
       if (!place) {
         continue;
       }
@@ -514,9 +538,12 @@ function scatterChart(conteneur, options) {
 
     // Pour le clavier, les points sont parcourus de gauche à droite
     const ordonnes = [...tous].sort((a, b) => a.x - b.x);
+    // Deux points aux mêmes valeurs sont l'un sur l'autre : l'infobulle donne leurs deux noms
+    const valeurs = (p) => ecrire(p.x, options.x) + " / " + ecrire(p.y, options.y);
+    const nomsAuPoint = (p) => ordonnes.filter((autre) => valeurs(autre) === valeurs(p)).map((q) => q.nom).join(" et ");
     return {
       points: ordonnes.map((p) => ({
-        x: x(p.x), y: y(p.y), titre: p.nom, couleur: p.serie.couleur,
+        x: x(p.x), y: y(p.y), titre: nomsAuPoint(p), couleur: p.serie.couleur,
         lignes: [{ couleur: p.serie.couleur, valeur: ecrire(p.y, options.y), nom: options.y.nom },
                  { valeur: ecrire(p.x, options.x), nom: options.x.nom }],
       })),
@@ -535,9 +562,10 @@ function scatterChart(conteneur, options) {
  * options.barres  : [{nom, valeur, couleur, details: [{valeur, nom}]}]
  * options.groupes : [{nom, couleur}] pour la légende
  * options.repere  : {valeur, texte}, trait vertical en pointillés (un seuil, par exemple)
+ * options.cotes   : [texte à gauche du 0, texte à droite], ["Pertes", "Gains"] par exemple
  */
 function barChart(conteneur, options) {
-  const { barres, repere } = options;
+  const { barres, repere, cotes } = options;
   const epaisseur = 16;
 
   creerGraphique(conteneur, { ...options, legende: options.groupes, formeLegende: "carre" }, (svg, largeur) => {
@@ -545,10 +573,10 @@ function barChart(conteneur, options) {
     const min = Math.min(0, ...valeurs), max = Math.max(0, ...valeurs, repere ? repere.valeur : 0);
     // Le nom est à gauche de la barre, ou au-dessus d'elle si le graphique est étroit
     const etroit = largeur < 480;
-    const pas = etroit ? 44 : 28;
-    const colonne = etroit ? 0 : largeurNoms(svg, barres.map((b) => b.nom)) + 12;
-    const placeNombre = 62;   // pour écrire la valeur au bout de la barre
-    const haut = repere ? 30 : 6;
+    const pas = etroit ? 44 : barres.length <= 6 ? 34 : 28;
+    const colonne = etroit ? 0 : largeurNoms(svg, barres.map((b) => b.nom)) + 24;
+    const placeNombre = 62;   // pour écrire la valeur au bout de la barre, à l'extérieur
+    const haut = repere || cotes ? 30 : 6;
     const hauteur = haut + barres.length * pas + 6;
     const x = echelle(min, max, colonne + (min < 0 ? placeNombre : 0), largeur - (max > 0 ? placeNombre : 8));
 
@@ -571,7 +599,11 @@ function barChart(conteneur, options) {
       }, ecrire(barre.valeur, options));
     });
 
-    tracer(svg, "line", { class: "axe", x1: x(0), x2: x(0), y1: haut, y2: hauteur - 6 });
+    tracer(svg, "line", { class: "zero", x1: x(0), x2: x(0), y1: cotes ? 2 : haut, y2: hauteur - 2 });
+    if (cotes) {
+      tracer(svg, "text", { class: "titre-axe", x: x(0) - 9, y: 14, "text-anchor": "end" }, cotes[0]);
+      tracer(svg, "text", { class: "titre-axe", x: x(0) + 9, y: 14 }, cotes[1]);
+    }
     if (repere) {
       const aGauche = x(repere.valeur) > largeur * 0.6;
       tracer(svg, "line", { class: "seuil", x1: x(repere.valeur), x2: x(repere.valeur), y1: haut - 8, y2: hauteur - 6 });
