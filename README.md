@@ -11,8 +11,7 @@ Mini-projet universitaire (USTHB) : construire un observatoire de données sur l
 Livrables :
 
 - l'application web, dans ce dépôt ;
-- le rapport : [Word](docs/rapport.docx) ou [PDF](docs/rapport.pdf) ;
-- le [script de la vidéo](docs/script_video.md).
+- le rapport : [Word](docs/rapport.docx) ou [PDF](docs/rapport.pdf).
 
 ## Module concerné
 
@@ -169,7 +168,7 @@ analyse/    calcul des trois hypothèses
 app/        API Flask et page web (HTML, CSS, JavaScript natif)
 collecte/   un script par source, et run_all.py pour tout lancer
 database/   création de la base et contrôles de qualité
-docs/       rapport, script de la vidéo, méthode, captures d'écran
+docs/       rapport, méthode, captures d'écran
 ```
 
 Technologies : HTML, CSS, JavaScript natif, AJAX (`fetch`), Python, Flask et MySQL. Les graphiques sont dessinés en SVG par notre code, sans bibliothèque.

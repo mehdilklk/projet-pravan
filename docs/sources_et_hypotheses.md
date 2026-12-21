@@ -120,7 +120,7 @@ Les critères de décision sont fixés ici, **avant** de calculer les résultats
 - **Graphiques :** aires empilées par groupe, tableau des évolutions par pays.
 - **Premier constat, fait en vérifiant les données :** la part des nouveaux passe de 0,1 % en 2000 à 7,3 % en 2025. Le mouvement existe, mais il reste limité.
 - **Années absentes :** elles comptent comme une production nulle, et les deux Soudans sont réunis dans le tableau par pays (justification dans `docs/qualite_donnees.md`, partie 6).
-- **Limites :** quatre nouveaux producteurs seulement, dont le Sénégal qui n'a que deux années de production. Les réserves lues sur Wikipédia compléteront l'analyse : l'Ouganda a par exemple 2 500 millions de barils de réserves et aucune production.
+- **Limites :** quatre nouveaux producteurs seulement, dont le Sénégal qui n'a que deux années de production. Les réserves lues sur Wikipédia montrent que d'autres pays peuvent suivre : l'Ouganda a par exemple 2 500 millions de barils de réserves et aucune production.
 
 ## 4. Ce que les données ne permettent pas
 

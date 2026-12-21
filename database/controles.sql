@@ -1,5 +1,5 @@
 -- Contrôle de la qualité des données après une collecte (lecture seule).
--- Lancement : mysql -u obs_lecture -p --table observatoire_petrole < database/controles.sql
+-- Lancement : mysql -u obs_scripts -p --table -e "source database/controles.sql" observatoire_petrole
 
 SET NAMES utf8mb4;
 

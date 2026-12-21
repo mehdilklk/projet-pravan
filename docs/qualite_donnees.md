@@ -1,6 +1,6 @@
 # Qualité des données collectées
 
-Contrôles faits le 19/12/2026 avec les requêtes de `database/controles.sql`, lancées avec le compte en lecture seule.
+Contrôles faits le 19/12/2026 avec les requêtes de `database/controles.sql`.
 
 ## 1. Ce qui est en base
 
@@ -29,7 +29,7 @@ Contrôles faits le 19/12/2026 avec les requêtes de `database/controles.sql`, l
 |---|---|
 | La rente s'arrête en 2021 pour tous les pays. | H2 s'arrête en 2021. |
 | La rente de la Guinée équatoriale manque de 2001 à 2004, celle du Bénin de 2000 à 2003. | Leur moyenne porte sur 18 années au lieu de 22. |
-| Le Soudan du Sud n'a que 8 années de rente (2008-2015) et 7 de croissance depuis 2000. | Exclu de H1, à signaler dans H2. |
+| Le Soudan du Sud n'a que 8 années de rente (2008-2015) et 7 de croissance depuis 2000. | Exclu de H1. Dans H2, sa rente moyenne porte sur ces 8 années. |
 | L'Érythrée s'arrête en 2011. | Exclue du groupe de comparaison de H1, avec Djibouti (12 années chacune). |
 | L'IDH de la Centrafrique manque en 2009 et en 2022. | Aucun effet : H2 utilise 2000 et 2021. |
 | Le Brent a des jours manquants de 1993 à 2006 (127 jours cotés en 1995, 194 en 2001, contre environ 250). Le fichier officiel de l'EIA a les mêmes trous. | Effet négligeable : depuis 1999, nos moyennes annuelles s'écartent de 1,4 % au plus de celles publiées par l'EIA. |
