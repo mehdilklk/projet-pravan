@@ -1,15 +1,21 @@
-/* Observatoire du pétrole en Afrique : feuille de style, sans framework. */
+/*
+ * Observatoire du pétrole en Afrique : feuille de style, sans framework.
+ *
+ * Principe : un fond clair, des cartes blanches, une seule couleur d'accent (le bleu pétrole).
+ * Les autres couleurs sont réservées aux données et aux badges de résultat.
+ */
 
-/* --- Couleurs et polices ---------------------------------------------------- */
+/* --- Couleurs, polices, espacements --------------------------------------------- */
 
 :root {
   /* Couleurs de la page */
-  --petrole-profond: #0c3340;
-  --page: #f4f7f7;
-  --encre: #14323c;
-  --encre-douce: #4c6670;
-  --trait: #d3dee0;
-  --lien: #0a6580;
+  --page: #f4f7f8;
+  --fiche: #ffffff;
+  --encre: #17303a;
+  --encre-douce: #4d636d;       /* textes gris : contraste d'au moins 5,8 sur la page */
+  --trait: #dae3e6;
+  --accent: #0b5d78;            /* bleu pétrole : onglet ouvert, liens, boutons, focus */
+  --accent-pale: #e3eef2;
 
   /* Couleurs des données. Une couleur désigne toujours la même chose.
      Contrastes et distinction pour les daltoniens vérifiés par calcul. */
@@ -19,6 +25,14 @@
   --brent: #ad8000;             /* "l'or noir" : réservé au prix du Brent */
   --forte-rente: #7b5cd6;
 
+  /* Accueil : six bleus pour les historiques, du plus foncé (en bas) au plus clair */
+  --strate-1: #0a4a62;
+  --strate-2: #0c5f7e;
+  --strate-3: #1b7799;
+  --strate-4: #3a8fb0;
+  --strate-5: #5da5c2;
+  --strate-6: #82bbd1;
+
   /* Couleurs des pays dans l'onglet Explorer, dans cet ordre */
   --serie-1: #007da6;
   --serie-2: #dd6a10;
@@ -27,195 +41,315 @@
   --serie-5: #1a8f50;
   --serie-6: #3d63c9;
 
-  /* Fond sur lequel un graphique est posé (pour les petits espaces entre les formes) */
-  --fond-graphique: var(--page);
+  /* Une seule échelle d'espacements pour toute l'application */
+  --e1: 0.5rem;
+  --e2: 1rem;
+  --e3: 1.5rem;
+  --e4: 2.25rem;
+  --e5: 3.5rem;
 
-  /* Titres : caractères de signalétique industrielle, présents sur Windows et macOS.
-     Aucune police n'est téléchargée. */
-  --titres: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
-  --texte: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --largeur: 75rem;             /* 1200 pixels */
+  --marge: max(1.25rem, (100% - var(--largeur)) / 2);   /* centre le contenu */
+  --arrondi: 8px;
+  --ombre: 0 1px 2px rgb(23 48 58 / 0.07), 0 3px 12px rgb(23 48 58 / 0.06);
+  --enseigne: 3rem;             /* hauteur de la ligne du nom du site */
 }
 
-/* --- Bases ------------------------------------------------------------------- */
+/* --- Bases ------------------------------------------------------------------------ */
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+html {
+  scroll-padding-top: 4.5rem;   /* un élément atteint au clavier reste sous les onglets fixes */
+  scrollbar-gutter: stable;     /* la place de la barre de défilement est réservée : rien ne bouge au chargement */
+}
 body {
   margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   background: var(--page);
   color: var(--encre);
-  font: 1.0625rem/1.6 var(--texte);
+  /* Police du système : aucune n'est téléchargée */
+  font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+main { flex: 1; }
 
-h1, h2, h3 {
-  font-family: var(--titres);
-  font-weight: 600;
-  line-height: 1.15;
-  text-wrap: balance;
-  margin: 0;
-}
-h1 { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem); max-width: 24ch; }
-h2 { font-size: 1.625rem; margin-top: 3.5rem; }
-h3, .titre-graphique { font-size: 1.1875rem; }
-h1:focus, main:focus { outline: none; }   /* focus donné par le script, pas au clavier */
+h1, h2, h3 { font-weight: 650; line-height: 1.25; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem); line-height: 1.2; letter-spacing: -0.015em; max-width: 30ch; }
+h2 { font-size: 1.5rem; letter-spacing: -0.01em; }
+h3, .titre-graphique { font-size: 1.125rem; letter-spacing: 0; }
 
-p { max-width: 68ch; margin: 0.75rem 0 0; }
-a { color: var(--lien); text-underline-offset: 0.2em; }
-:focus-visible { outline: 3px solid var(--nouveaux); outline-offset: 2px; }
+p { max-width: 75ch; margin: 0; text-wrap: pretty; }
+a { color: var(--accent); text-underline-offset: 0.2em; }
 
-.page, .large { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
-.page { padding-block: 3rem; }
-.chapeau { font-size: 1.25rem; line-height: 1.5; max-width: 60ch; }
-footer.page { border-top: 1px solid var(--trait); padding-block: 1.25rem; color: var(--encre-douce); font-size: 0.9375rem; }
-footer p { margin: 0; }
+/* Le même contour partout pour l'élément atteint au clavier */
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+main:focus-visible { outline-offset: -3px; }
 
-.evitement { position: absolute; left: -999px; background: white; padding: 0.5rem 1rem; z-index: 2; }
+.tete, .page, footer { padding-inline: var(--marge); }
+.tete { padding-block: var(--e4) 0; }
+.page { padding-block: var(--e4) var(--e5); }
+.chapeau { font-size: 1.125rem; margin-top: var(--e2); }
+.perimetre { color: var(--encre-douce); font-size: 1rem; margin-top: var(--e2); max-width: none; }
+.perimetre strong { color: var(--encre); }
+
+.evitement { position: absolute; left: -999px; background: white; padding: 0.5rem 1rem; z-index: 4; }
 .evitement:focus { left: 0.5rem; top: 0.5rem; }
 
-/* --- Barre de navigation -------------------------------------------------------- */
+footer { border-top: 1px solid var(--trait); background: var(--fiche); color: var(--encre-douce); font-size: 0.9375rem; padding-block: var(--e2); }
 
+/* --- Barre du haut : nom du site et onglets ------------------------------------------------- */
+
+/* top négatif : la ligne du nom défile avec la page, les onglets restent en haut de l'écran */
 .barre {
-  background: var(--petrole-profond);
-  padding-inline: max(1.25rem, (100% - 70rem) / 2);
-}
-.barre a { color: white; text-decoration: none; font-family: var(--titres); }
-.barre .marque { display: inline-block; font-size: 1.25rem; font-weight: 600; padding-top: 1rem; }
-.barre nav { display: flex; gap: 1.75rem; overflow-x: auto; scrollbar-width: none; }
-.barre nav a {
-  padding-block: 0.625rem;
-  border-bottom: 3px solid transparent;
-  white-space: nowrap;
-  color: #c6d8dd;
-}
-.barre nav a:hover { color: white; }
-.barre nav a[aria-current] { color: white; border-color: var(--nouveaux); }
-.barre a:focus-visible { outline-offset: -4px; }
-
-/* --- Accueil : la coupe géologique ------------------------------------------------- */
-
-.une {
-  --fond-graphique: var(--petrole-profond);
-  --historiques: #1c86ab;    /* mêmes teintes, réglées pour le fond sombre */
-  --nouveaux: #e07f2c;
-  background: var(--petrole-profond);
-  color: white;
-  padding-block: 2.5rem 3rem;
-}
-.ouverture { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; }
-.une .chapeau { color: #d5e4e8; }
-.titre-graphique { margin: 0; }
-.une .graphique { --encre: white; --encre-douce: #b9d0d7; --trait: #28505e; margin-top: 2rem; }
-.une summary { color: #d5e4e8; }
-
-/* Seul mouvement de la page : la coupe se dévoile de gauche à droite, une fois */
-.une .premier-dessin .couches { animation: devoiler 1.1s ease-out; }
-@keyframes devoiler { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@media (prefers-reduced-motion: reduce) { .une .premier-dessin .couches { animation: none; } }
-
-.reponses { list-style: none; padding: 0; margin: 1.25rem 0 2rem; border-top: 1px solid var(--trait); }
-.reponses li {
-  display: grid;
-  grid-template-columns: 10rem 1fr auto;
-  gap: 0.25rem 2rem;
-  align-items: baseline;
-  padding-block: 1.25rem;
+  position: sticky;
+  top: calc(-1 * var(--enseigne));
+  z-index: 3;
+  background: var(--fiche);
   border-bottom: 1px solid var(--trait);
+  padding-inline: var(--marge);
 }
-.page > h2:first-child { margin-top: 0; }
-.reponses p { margin-top: 0.375rem; color: var(--encre-douce); }
+.enseigne { height: var(--enseigne); display: flex; align-items: center; justify-content: space-between; gap: var(--e2); }
+.enseigne p { color: var(--encre-douce); font-size: 0.9375rem; white-space: nowrap; }
+.marque { display: flex; align-items: center; gap: 0.5rem; color: var(--encre); font-size: 1.125rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.marque::before {   /* une goutte */
+  content: "";
+  width: 0.875rem; height: 0.875rem;
+  border-radius: 0 50% 50% 50%;
+  rotate: 45deg;
+  background: var(--accent);
+}
 
-/* --- Verdicts et chiffres clés --------------------------------------------------------- */
+/* Les onglets restent sur une ligne : sur un petit écran, ils défilent. Les deux dernières lignes du
+   fond sont des ombres fixes aux bords ; les deux premières, qui défilent avec les onglets, les
+   cachent en bout de course. La marge de 5 pixels laisse la place au contour du clavier. */
+.barre nav {
+  display: flex;
+  gap: 0.25rem;
+  margin-inline: -5px;
+  padding: 0.375rem 5px 0.5rem;
+  overflow-x: auto;
+  scroll-padding-inline: 5px;
+  scrollbar-width: none;
+  background:
+    linear-gradient(90deg, var(--fiche) 40%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(270deg, var(--fiche) 40%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(90deg, rgb(23 48 58 / 0.22), transparent) left / 0.875rem 100% no-repeat scroll,
+    linear-gradient(270deg, rgb(23 48 58 / 0.22), transparent) right / 0.875rem 100% no-repeat scroll;
+}
+.barre nav a {
+  flex: none;
+  scroll-snap-align: start;
+  padding: 0.4375rem 0.875rem;
+  border-radius: var(--arrondi);
+  color: var(--encre);
+  font-size: 1rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.barre nav a:hover { background: var(--accent-pale); }
+.barre nav a[aria-current] { scroll-snap-align: center; background: var(--accent); color: white; font-weight: 600; }
+
+/* --- Tête de page : la question, la réponse et les deux chiffres qui la justifient -------------- */
+
+.hypothese { display: grid; grid-template-columns: 1fr 24rem; column-gap: var(--e4); align-items: start; }
+/* Accueil : la question à gauche, la réponse à droite */
+.question { display: grid; grid-template-columns: 5fr 7fr; column-gap: var(--e4); }
+.question > p { grid-column: 2; }
+.question .chapeau { margin-top: 0; }
 
 /* Le symbole (plein, à moitié, vide) double le mot : la couleur seule ne dit rien */
-.verdict { font-family: var(--titres); font-size: 1.1875rem; font-weight: 600; white-space: nowrap; }
+.verdict {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--arrondi);
+  background: var(--fiche);
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .verdict::before {
   content: "";
   display: inline-block;
-  width: 0.8em; height: 0.8em;
+  width: 0.75em; height: 0.75em;
   margin-right: 0.5em;
-  border: 2px solid var(--encre);
+  border: 2px solid;
   border-radius: 50%;
-  vertical-align: -0.06em;
+  vertical-align: -0.04em;
 }
-.verdict.plein::before { background: var(--encre); }
-.verdict.moitie::before { background: linear-gradient(90deg, var(--encre) 50%, transparent 50%); }
-#h1-verdict, #h2-verdict, #h3-verdict { margin-top: 1.5rem; }
+.verdict.plein::before { background: currentColor; }
+.verdict.moitie::before { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.tete .verdict { margin-top: var(--e2); }
 
-.duel { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-block: 2rem; max-width: 52rem; }
-.duel > div { border-left: 6px solid var(--couleur); padding-left: 1.125rem; }
-.duel p { margin: 0; line-height: 1.4; }
-.duel .chiffre { font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
-.duel .qui { font-weight: 600; }
+/* Deux chiffres à comparer. Le carré de couleur est le même que dans les légendes. */
+.duel { display: grid; gap: var(--e2); }
+.duel > div { background: var(--fiche); border-radius: var(--arrondi); box-shadow: var(--ombre); padding: 1.25rem var(--e3); }
+.duel p { line-height: 1.4; }
+.duel .chiffre { font-size: 2rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.duel .qui { font-weight: 600; margin-top: 0.25rem; }
+.duel .qui::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 0.5rem; border-radius: 2px; background: var(--couleur); }
 .duel .detail { color: var(--encre-douce); font-size: 1rem; }
 
-.limites { padding-left: 1.2rem; max-width: 68ch; }
-.limites li { margin-top: 0.375rem; }
+/* --- Rythme de la page : titres, textes et cartes ------------------------------------------ */
 
-/* --- Onglet Explorer --------------------------------------------------------------------- */
+.page > * { margin-top: var(--e2); }
+.page > h2 { margin-top: var(--e5); }
+.page > :first-child { margin-top: 0; }
+.page > .source { max-width: none; }
 
-.filtres { display: flex; flex-wrap: wrap; gap: 1rem 1.25rem; margin-top: 1.75rem; }
-.filtres label { display: grid; grid-template-columns: minmax(0, auto); max-width: 100%; gap: 0.25rem; font-size: 0.9375rem; color: var(--encre-douce); }
+/* Une carte blanche par graphique ou par tableau */
+.fiche, .graphique, .tableau, .reponses li { background: var(--fiche); border-radius: var(--arrondi); box-shadow: var(--ombre); }
+.fiche, .graphique { padding: var(--e3); margin: 0; }
+.page > .fiche, .page .graphique, .page .tableau { margin-top: var(--e2); }
+.page > :first-child.fiche { margin-top: 0; }
+.fiche h3 + p { margin-top: 0.25rem; color: var(--encre-douce); font-size: 1rem; }
+
+.limites { padding-left: 1.2rem; max-width: 80ch; margin-bottom: 0; }
+.limites li + li { margin-top: var(--e1); }
+
+/* Accueil : les trois hypothèses. Toute la carte est cliquable grâce à a::after. */
+.reponses { list-style: none; padding: 0; margin-bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e3); }
+.reponses li { position: relative; display: flex; flex-direction: column; align-items: start; gap: 0.75rem; padding: var(--e3); }
+.reponses li:hover { background: #fafcfc; }
+.reponses p { color: var(--encre-douce); font-size: 1rem; line-height: 1.5; }
+.reponses a { margin-top: auto; }
+.reponses a::after { content: ""; position: absolute; inset: 0; }
+
+/* --- Onglet Explorer ------------------------------------------------------------------------------ */
+
+.filtres { display: grid; grid-template-columns: 2fr 1.3fr auto auto 1fr auto; align-items: end; gap: var(--e2); }
+.filtres label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 0.25rem; font-size: 0.9375rem; color: var(--encre-douce); }
 select, button {
   font: inherit;
   color: var(--encre);
   background: white;
-  border: 1px solid #9db1b8;
-  border-radius: 4px;
-  padding: 0.5rem 0.75rem;
+  border: 1px solid #7a919a;
+  border-radius: var(--arrondi);
+  padding: 0.4375rem 0.875rem;
   max-width: 100%;
 }
-select { font-size: 1rem; }
-button { cursor: pointer; }
-select:hover, button:hover { border-color: var(--encre); }
+select {
+  appearance: none;
+  font-size: 1rem;
+  padding-right: 2.25rem;
+  text-overflow: ellipsis;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.500l5 5 5-5' fill='none' stroke='%2317303a' stroke-width='2'/%3E%3C/svg%3E") right 0.875rem center / 0.75rem no-repeat;
+}
+button { cursor: pointer; font-size: 1rem; }
+#reinitialiser { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+select:hover, button:hover { background-color: var(--accent-pale); }
+select:disabled { color: var(--encre-douce); background-color: var(--page); }
 
-.pays-choisis { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin: 1.25rem 0 0; min-height: 2.75rem; }
-.pays-choisis button { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem; }
+.pays-choisis { list-style: none; display: flex; flex-wrap: wrap; gap: var(--e1); padding: 0; margin: var(--e2) 0 0; min-height: 2.5rem; }
+.pays-choisis button { display: flex; align-items: center; gap: 0.5rem; padding: 0.3125rem 0.75rem; background: var(--page); border-color: var(--trait); }
+.pays-choisis button:hover { background: var(--accent-pale); }
 .en-attente { opacity: 0.5; }
+#explorer-graphique > p { margin-top: var(--e2); }
 
-/* --- Données et méthode --------------------------------------------------------------------- */
+/* --- Données et méthode ------------------------------------------------------------------------------ */
 
-.chaine { padding: 0; margin: 1.25rem 0 0; list-style: none; counter-reset: etape; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.5rem; }
-.chaine li { counter-increment: etape; border-top: 3px solid var(--historiques); padding-top: 0.75rem; font-size: 1rem; line-height: 1.45; }
-.chaine strong { display: block; font-family: var(--titres); font-size: 1.1875rem; margin-bottom: 0.25rem; }
-.chaine strong::before { content: counter(etape) ". "; }
+/* Les cinq étapes du projet, dans l'ordre, reliées par un trait */
+.chaine { padding: 0; margin: 0; list-style: none; counter-reset: etape; display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--e3); }
+.chaine li { position: relative; counter-increment: etape; padding-top: 2.75rem; font-size: 1rem; line-height: 1.5; }
+.chaine li::before {
+  content: counter(etape);
+  position: absolute;
+  top: 0; left: 0;
+  width: 2rem; height: 2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+  line-height: 2rem;
+  text-align: center;
+}
+.chaine li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(1rem - 1px); left: 2.5rem; right: calc(-1 * var(--e3) + 0.5rem);
+  height: 2px;
+  background: var(--trait);
+}
+.chaine strong { display: block; }
 
-.tableau { overflow-x: auto; margin-top: 1rem; max-width: 100%; }
-table { border-collapse: collapse; font-size: 0.9375rem; line-height: 1.4; }
-th, td { text-align: left; padding: 0.5rem 1.5rem 0.5rem 0; border-bottom: 1px solid var(--trait); vertical-align: top; }
-thead th { color: var(--encre-douce); font-weight: 600; }
-tbody th { font-weight: 600; min-width: 10rem; }
-h3 + div > .tableau { margin-top: 0.5rem; }
-.page > h3 { margin-top: 2.5rem; }
-.chiffres td, .chiffres thead th + th, details td, details thead th + th { text-align: right; font-variant-numeric: tabular-nums; }
+/* Badges : technique de collecte (lien vers la source) et résultat d'une collecte */
+.badge {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border: 1px solid #b9d2db;
+  border-radius: 4px;
+  background: var(--accent-pale);
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.badge:hover { background: var(--accent); color: white; }
+.badge.reussi { color: #17603a; background: #e4f3ea; border-color: #b3dac3; }
+.badge.echec { color: #9a2a1c; background: #fbeae7; border-color: #eec1ba; }
 
-/* --- Graphiques (dessinés par graphiques_svg.js) ----------------------------------------------------- */
+.etiquettes { list-style: none; display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0; margin: 0; }
+.etiquettes li { white-space: nowrap; padding: 0.0625rem 0.5rem; border: 1px solid var(--trait); border-radius: 4px; background: var(--page); }
+summary + .etiquettes { margin-top: var(--e1); }
 
-.graphique { margin: 2rem 0 0; }
-.graphique figcaption p { margin-top: 0.25rem; color: var(--encre-douce); font-size: 1rem; }
-.paire { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3rem; }
+/* Message du journal : une ligne, avec des points de suspension ; un clic l'affiche en entier */
+.message summary { padding: 0; font-size: inherit; color: inherit; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message[open] summary { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+
+/* --- Tableaux ------------------------------------------------------------------------------------------ */
+
+/* Un grand tableau défile dans son cadre, sous un en-tête qui reste visible */
+.tableau { overflow: auto; max-height: 30rem; }
+.fiche .tableau, .graphique .tableau { border: 1px solid var(--trait); box-shadow: none; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.5625rem var(--e2); border-top: 1px solid var(--trait); vertical-align: top; }
+th { font-style: normal; font-weight: 600; }
+th:first-child, td:first-child { padding-left: var(--e3); }
+th:last-child, td:last-child { padding-right: var(--e3); }
+thead th { position: sticky; top: 0; z-index: 1; background: #edf2f4; border-top: 0; vertical-align: bottom; }
+tbody tr:first-child > * { border-top: 0; }
+tbody th { min-width: 9rem; }
+.chiffres td, .chiffres thead th + th, .graphique td, .graphique thead th + th { text-align: right; }
+.chiffres tbody th { width: 40%; }
+.total > * { border-top: 2px solid var(--encre-douce); font-weight: 600; }
+
+/* --- Graphiques (dessinés par graphiques_svg.js) ---------------------------------------------------------- */
+
+.graphique figcaption p { max-width: none; margin-top: 0.25rem; color: var(--encre-douce); font-size: 1rem; }
+.paire { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--e3); }
 .paire > * { min-width: 0; }
-.zone { position: relative; margin-top: 1rem; }
-.zone svg { display: block; width: 100%; touch-action: pan-y; }
-.zone text { font-family: var(--texte); font-size: 13px; fill: var(--encre-douce); }
-/* Le contour de la couleur du fond garde un nom lisible quand il croise un trait */
-.zone text.etiquette { fill: var(--encre); stroke: var(--fond-graphique); stroke-width: 4; paint-order: stroke; }
-.zone text.petite { font-size: 11px; }
-.zone text.valeur { fill: var(--encre); font-weight: 600; stroke: var(--fond-graphique); stroke-width: 4; paint-order: stroke; }
+.page > .paire { margin-top: 0; }
+/* Deux cartes voisines ont la même hauteur, et leurs graphiques sont alignés par le bas */
+.paire .graphique { height: calc(100% - var(--e2)); display: flex; flex-direction: column; }
+.paire .zone { margin-top: auto; }
+
+.legende { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; margin: 0.75rem 0 var(--e2); font-size: 0.9375rem; }
+.zone { position: relative; margin-top: var(--e2); touch-action: pan-y; }
+/* pointer-events : la souris est suivie par .zone, voir activerSurvol() */
+.zone svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
+.zone text { font-family: inherit; font-size: 13px; fill: var(--encre-douce); }
+/* Le contour blanc garde un nom lisible quand il croise un trait */
+.zone text.etiquette, .zone text.valeur { fill: var(--encre); stroke: var(--fiche); stroke-width: 4; paint-order: stroke; }
+.zone text.valeur { font-weight: 600; }
 .zone text.graduation { font-variant-numeric: tabular-nums; }
 
 .grille { stroke: var(--trait); }
 .axe { stroke: var(--encre-douce); }
-.courbe { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.couche { stroke: var(--fond-graphique); stroke-width: 2; stroke-linejoin: round; }
-.point { stroke: var(--fond-graphique); stroke-width: 1.5; }
+.courbe { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.couche { stroke: var(--fiche); stroke-width: 1.25; stroke-linejoin: round; }
+.point { stroke: var(--fiche); stroke-width: 1.5; }
+.fil { stroke: var(--encre-douce); }
 .regression { stroke-width: 2; }
 .seuil { stroke: var(--encre-douce); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .survol { pointer-events: none; }
 .repere-vertical { stroke: var(--encre); }
 .ligne-choisie { fill: var(--encre); opacity: 0.07; }
 
-.legende { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; margin: 0.75rem 0 0; font-size: 0.9375rem; }
 .repere { display: inline-block; margin-right: 0.5rem; flex: none; }
 .repere.ligne { width: 18px; height: 3px; vertical-align: 0.3em; }
 .repere.carre { width: 12px; height: 12px; border-radius: 2px; vertical-align: -0.05em; }
@@ -224,37 +358,65 @@ h3 + div > .tableau { margin-top: 0.5rem; }
 
 .infobulle {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
   width: max-content;
   max-width: 17rem;
   padding: 0.5rem 0.75rem;
   background: white;
-  color: #14323c;
-  border: 1px solid #9db1b8;
-  border-radius: 4px;
+  border: 1px solid #9fb2ba;
+  border-radius: var(--arrondi);
+  box-shadow: 0 6px 20px rgb(23 48 58 / 0.16);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 .infobulle b { font-variant-numeric: tabular-nums; }
 .source { font-size: 0.875rem; color: var(--encre-douce); }
-summary { cursor: pointer; font-size: 0.9375rem; color: var(--lien); margin-top: 0.5rem; width: fit-content; }
-details .tableau { max-height: 24rem; overflow-y: auto; }
+.graphique .source { margin-top: 0.75rem; }
+summary { cursor: pointer; font-size: 0.9375rem; color: var(--accent); padding-block: 0.125rem; width: fit-content; }
+summary:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.graphique details { margin-top: 0.25rem; }
+.graphique .tableau { margin-top: var(--e1); }
 
+/* --- Chargement et erreurs ------------------------------------------------------------------------------------ */
+
+#etat { padding: var(--e4) var(--marge); }
 #etat:empty { display: none; }
-#etat button { margin-top: 1rem; }
+#etat > * + * { margin-top: var(--e2); }
 
-/* --- Petits écrans ------------------------------------------------------------------------------ */
+/* --- Petits écrans ------------------------------------------------------------------------------------------------ */
 
+@media (max-width: 72rem) {
+  .filtres { grid-template-columns: repeat(4, 1fr); }
+  .filtres label:nth-child(1), .filtres label:nth-child(2) { grid-column: span 2; }
+}
 @media (max-width: 60rem) {
-  .ouverture { grid-template-columns: 1fr; gap: 0.75rem; }
-  .paire { grid-template-columns: 1fr; }
-  .chaine { grid-template-columns: 1fr; gap: 1rem; }
+  .hypothese { grid-template-columns: 1fr; }
+  .question { display: block; }
+  .question .chapeau { margin-top: var(--e2); }
+  .duel { grid-template-columns: 1fr 1fr; margin-top: var(--e3); }
+  .reponses, .paire { grid-template-columns: 1fr; gap: 0; }
+  .reponses { gap: var(--e2); }
+  .paire .graphique { height: auto; }
+
+  /* Les étapes l'une sous l'autre */
+  .chaine { grid-template-columns: 1fr; gap: var(--e2); }
+  .chaine li { padding: 0.25rem 0 0 3rem; min-height: 2.5rem; }
+  .chaine li:not(:last-child)::after { top: 2.375rem; bottom: calc(-1 * var(--e2) + 0.375rem); left: calc(1rem - 1px); right: auto; width: 2px; height: auto; }
 }
 @media (max-width: 40rem) {
-  .page { padding-block: 2rem; }
-  h2 { margin-top: 2.75rem; }
-  .reponses li { grid-template-columns: 1fr; }
-  .duel { gap: 1.25rem; }
-  .duel > div { border-left-width: 4px; padding-left: 0.75rem; }
+  :root { --e3: 1.125rem; --e4: 1.75rem; --e5: 2.5rem; --marge: 1rem; }
+  body { font-size: 1rem; }
+  .enseigne p { display: none; }
+  .marque { font-size: clamp(0.9375rem, 4.6vw, 1.125rem); }
+  .barre nav { scroll-snap-type: x proximity; }   /* le défilement s'arrête au début d'un onglet */
+  .duel { grid-template-columns: 1fr; gap: 0.75rem; }
+  .filtres { grid-template-columns: 1fr 1fr; }
+  .fiche, .graphique { padding: var(--e2); }
+  th:first-child, td:first-child { padding-left: var(--e2); }
+  th, td { padding-inline: 0.625rem; }
+  tbody th { min-width: 7rem; }
+  #page-donnees table { min-width: 38rem; }   /* le tableau défile, ses colonnes restent lisibles */
+  .zone text.titre-axe { font-size: 11px; }
+  .zone text.etiquette { font-size: 12px; }
 }

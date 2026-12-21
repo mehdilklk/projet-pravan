@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Observatoire du pétrole en Afrique</title>
   <meta name="description" content="Les pays africains producteurs profitent-ils vraiment de leur pétrole ? Données, graphiques et tests de trois hypothèses.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c3340'/%3E%3Cpath d='M8 2c2 3 4 5 4 7.500a4 4 0 0 1-8 0C4 7 6 5 8 2z' fill='%23e07f2c'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230b5d78'/%3E%3Cpath d='M12 4c3 4 5 6.500 5 9.500a5 5 0 0 1-10 0C7 10.500 9 8 12 4z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <!-- defer : les scripts s'exécutent dans cet ordre, une fois la page lue -->
   <script defer src="{{ url_for('static', filename='js/api.js') }}"></script>
@@ -15,155 +15,210 @@
 <body>
   <a class="evitement" href="#contenu">Aller au contenu</a>
 
+  <!-- La barre reste en haut pendant le défilement : seuls les onglets restent alors visibles.
+       main.js ajoute aria-current="page" à l'onglet ouvert. -->
   <header class="barre">
-    <a class="marque" href="#accueil">Observatoire du pétrole en Afrique</a>
+    <div class="enseigne">
+      <a class="marque" href="#accueil">Observatoire du pétrole en Afrique</a>
+      <p>Mini-projet PRAVAN, USTHB</p>
+    </div>
     <nav aria-label="Rubriques">
       <a href="#accueil">Accueil</a>
       <a href="#explorer">Explorer</a>
-      <a href="#h1">Brent et croissance</a>
-      <a href="#h2">Rente et développement</a>
-      <a href="#h3">Anciens et nouveaux</a>
+      <a href="#h1"><b>H1</b> Brent et croissance</a>
+      <a href="#h2"><b>H2</b> Rente et développement</a>
+      <a href="#h3"><b>H3</b> Anciens et nouveaux</a>
       <a href="#donnees">Données et méthode</a>
     </nav>
   </header>
 
   <noscript><p class="page">Cette application a besoin de JavaScript pour afficher les données.</p></noscript>
 
-  <!-- Single Page App : une section par onglet, une seule visible à la fois (voir main.js) -->
+  <!-- Single Page App : une section par onglet, une seule visible à la fois (voir main.js).
+       Chaque section commence par une tête (la question, la réponse, les pays étudiés). -->
   <main id="contenu" tabindex="-1">
 
     <section id="page-accueil" hidden>
-      <div class="une">
-        <div class="large">
-          <div class="ouverture">
-            <h1>Les pays africains producteurs profitent-&#8288;ils vraiment de leur pétrole&nbsp;?</h1>
-            <p class="chapeau" id="accueil-reponse"></p>
-          </div>
-          <div id="accueil-coupe"></div>
-        </div>
+      <div class="tete question">
+        <h1>Les pays africains producteurs profitent-&#8288;ils vraiment de leur pétrole&nbsp;?</h1>
+        <p class="chapeau" id="accueil-reponse"></p>
+        <p class="perimetre" id="accueil-perimetre"></p>
       </div>
       <div class="page">
         <h2>Trois hypothèses testées</h2>
         <ul class="reponses" id="accueil-hypotheses"></ul>
+        <h2>Le pétrole africain depuis 2000</h2>
+        <div id="accueil-graphique"></div>
         <p id="accueil-donnees"></p>
       </div>
     </section>
 
-    <section id="page-explorer" class="page" hidden>
-      <h1>Explorer les données</h1>
-      <p class="chapeau">Choisissez une donnée, jusqu'à six pays et une période.</p>
-      <form class="filtres" id="filtres">
-        <label>Donnée <select id="choix-indicateur"></select></label>
-        <label>Ajouter un pays <select id="choix-pays"></select></label>
-        <label>De <select id="choix-debut"></select></label>
-        <label>À <select id="choix-fin"></select></label>
-      </form>
-      <ul class="pays-choisis" id="pays-choisis" aria-label="Pays affichés"></ul>
-      <div id="explorer-graphique" aria-live="polite"></div>
-      <div id="explorer-brent"></div>
-    </section>
-
-    <section id="page-h1" class="page" hidden>
-      <h1>La croissance des pays producteurs suit-&#8288;elle le prix du Brent&nbsp;?</h1>
-      <div id="h1-verdict"></div>
-      <div id="h1-duel" class="duel"></div>
-      <p>Si le pétrole tirait la croissance, le lien devrait être plus fort dans les pays qui en produisent. Or il ne l'est pas. Le Brent monte et baisse avec l'économie mondiale, et celle-ci touche tous les pays.</p>
-      <h2>Le Brent et la croissance, année par année</h2>
-      <p>Pour comparer deux grandeurs très différentes sur un seul axe, chaque courbe montre l'écart à sa propre moyenne, en écarts-types. À 0, l'année est dans la moyenne.</p>
-      <div class="paire" id="h1-courbes"></div>
-      <div id="h1-nuage"></div>
-      <h2>Pays par pays</h2>
-      <div id="h1-pays"></div>
-      <h2>Le résultat tient-il si l'on change le calcul&nbsp;?</h2>
-      <div id="h1-verifications"></div>
-      <h2>Limites</h2>
-      <ul class="limites" id="h1-limites"></ul>
-    </section>
-
-    <section id="page-h2" class="page" hidden>
-      <h1>Une rente pétrolière élevée va-t-&#8288;elle avec un meilleur développement humain&nbsp;?</h1>
-      <div id="h2-verdict"></div>
-      <div id="h2-duel" class="duel"></div>
-      <p>La rente pétrolière est la valeur du pétrole produit moins son coût de production, en pourcentage du PIB. L'indice de développement humain (IDH) combine la santé, l'éducation et le revenu, de 0 à 1.</p>
-      <h2>Rente et IDH</h2>
-      <div id="h2-nuage"></div>
-      <h2>À revenu égal</h2>
-      <p>Un pays riche a presque toujours un IDH plus élevé. Nous calculons donc l'IDH attendu pour le revenu de chaque pays, puis l'écart avec son IDH réel. Un écart négatif signifie que le revenu du pays ne se retrouve pas dans la santé et l'éducation.</p>
-      <div id="h2-ecarts"></div>
-      <h2>Les corrélations calculées</h2>
-      <div id="h2-correlations"></div>
-      <h2>Limites</h2>
-      <ul class="limites" id="h2-limites"></ul>
-    </section>
-
-    <section id="page-h3" class="page" hidden>
-      <h1>Les producteurs historiques perdent-&#8288;ils des parts face aux nouveaux&nbsp;?</h1>
-      <div id="h3-verdict"></div>
-      <div id="h3-duel" class="duel"></div>
-      <p id="h3-compensation"></p>
-      <h2>La production africaine depuis 2000</h2>
-      <div class="paire">
-        <div id="h3-aires"></div>
-        <div id="h3-part"></div>
+    <section id="page-explorer" hidden>
+      <div class="tete">
+        <h1>Explorer les données</h1>
+        <p class="chapeau">Choisissez une donnée, jusqu'à six pays et une période.</p>
+        <p class="perimetre" id="explorer-perimetre"></p>
       </div>
-      <p class="source">Les très petits producteurs, moins de 0,3&nbsp;% du total, sont seulement dans le tableau.</p>
-      <h2>Deux effets à ne pas confondre</h2>
-      <p>La part des historiques peut reculer parce que les nouveaux produisent plus, ou parce que les historiques produisent moins. Nous avons séparé ces deux effets, en volume puis en points de part.</p>
-      <div id="h3-volumes"></div>
-      <h3>En points de part&nbsp;: d'où vient la baisse des historiques</h3>
-      <div id="h3-effets"></div>
-      <h2>Pays par pays</h2>
-      <div id="h3-pays"></div>
-      <h2>Un choix de méthode</h2>
-      <p>L'EIA ne donne aucune ligne pour le Tchad avant 2003, ni pour le Niger et le Sénégal avant 2004. Nous comptons ces années comme une production nulle. La Banque mondiale le confirme&nbsp;: leur rente pétrolière y est de 0&nbsp;% du PIB. Les deux Soudans sont réunis, car l'EIA compte la production du Soudan du Sud dans celle du Soudan jusqu'en 2011.</p>
-      <h2>Limites</h2>
-      <ul class="limites" id="h3-limites"></ul>
+      <div class="page">
+        <div class="fiche">
+          <form class="filtres" id="filtres">
+            <label>Donnée <select id="choix-indicateur"></select></label>
+            <label>Ajouter un pays <select id="choix-pays"></select></label>
+            <label>De <select id="choix-debut"></select></label>
+            <label>À <select id="choix-fin"></select></label>
+            <label>Affichage
+              <select id="choix-echelle">
+                <option value="valeurs">Valeurs</option>
+                <option value="base100">Base 100</option>
+              </select>
+            </label>
+            <button type="button" id="reinitialiser">Réinitialiser</button>
+          </form>
+          <ul class="pays-choisis" id="pays-choisis" aria-label="Pays affichés"></ul>
+        </div>
+        <div id="explorer-graphique" aria-live="polite"></div>
+        <div id="explorer-brent"></div>
+      </div>
     </section>
 
-    <section id="page-donnees" class="page" hidden>
-      <h1>Données et méthode</h1>
-      <p class="chapeau" id="donnees-total"></p>
-      <h2>De la source à l'écran</h2>
-      <ol class="chaine">
-        <li><strong>Collecter</strong> Cinq scripts Python interrogent deux API, lisent deux fichiers CSV et analysent trois pages de Wikipédia.</li>
-        <li><strong>Nettoyer</strong> Chaque script écarte les valeurs vides et relie chaque pays à son code ISO3.</li>
-        <li><strong>Enregistrer</strong> Les données vont dans MySQL. Relancer la collecte met à jour les lignes sans créer de doublon.</li>
-        <li><strong>Servir</strong> Une API REST écrite avec Flask calcule les hypothèses et renvoie du JSON.</li>
-        <li><strong>Afficher</strong> Cette page appelle l'API avec <code>fetch</code> et dessine les graphiques en SVG, sans bibliothèque.</li>
-      </ol>
-      <h2>Les sources</h2>
-      <div class="tableau" tabindex="0" role="region" aria-label="Sources des données">
-        <table>
-          <thead><tr><th scope="col">Donnée</th><th scope="col">Source</th><th scope="col">Technique</th><th scope="col">Licence</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Rente pétrolière, croissance, PIB par habitant</th><td><a href="https://data.worldbank.org/">Banque mondiale</a></td><td>API</td><td>CC BY 4.0</td></tr>
-            <tr><th scope="row">Production de pétrole brut</th><td><a href="https://www.eia.gov/opendata/">EIA</a></td><td>API</td><td>Domaine public</td></tr>
-            <tr><th scope="row">Prix quotidien du Brent</th><td><a href="https://github.com/datasets/oil-prices">EIA, republié par DataHub</a></td><td>Fichier CSV</td><td>PDDL</td></tr>
-            <tr><th scope="row">Indice de développement humain</th><td><a href="https://hdr.undp.org/">PNUD, rapport 2026</a></td><td>Fichier CSV</td><td>CC BY 3.0 IGO</td></tr>
-            <tr><th scope="row">Réserves, production récente, membres de l'OPEP</th><td><a href="https://en.wikipedia.org/wiki/List_of_countries_by_proven_oil_reserves">Wikipédia</a></td><td>Web scraping</td><td>CC BY-SA 4.0</td></tr>
-          </tbody>
-        </table>
+    <section id="page-h1" hidden>
+      <div class="tete hypothese">
+        <div>
+          <h1>La croissance des pays producteurs suit-&#8288;elle le prix du Brent&nbsp;?</h1>
+          <div id="h1-verdict"></div>
+          <p class="perimetre" id="h1-perimetre"></p>
+        </div>
+        <div id="h1-duel" class="duel"></div>
       </div>
-      <h2>Le classement des pays</h2>
-      <p>Les 54 pays d'Afrique sont classés par une seule règle. Un producteur extrait au moins 10 000 barils par jour en 2025. Il est « nouveau » s'il a franchi ce seuil pour la première fois à partir de 2000. Seule exception, le Soudan du Sud est classé parmi les historiques, car ses gisements produisaient déjà avant l'indépendance.</p>
-      <div id="donnees-pays"></div>
-      <h2>Ce que ces données ne disent pas</h2>
-      <ul class="limites">
-        <li>Une corrélation ne prouve pas une cause.</li>
-        <li>Ce sont des moyennes nationales. Elles ne disent rien du partage des richesses à l'intérieur d'un pays.</li>
-        <li>La rente pétrolière est une estimation, pas une recette réellement encaissée par l'État.</li>
-      </ul>
-      <h2>Journal des collectes</h2>
-      <p>Chaque exécution d'un script est notée, y compris ses échecs. Voici les dix dernières.</p>
-      <div id="donnees-journal"></div>
+      <div class="page">
+        <p>Si le pétrole tirait la croissance, le lien devrait être plus fort dans les pays qui en produisent. Or il ne l'est pas. Le Brent monte et baisse avec l'économie mondiale, et celle-ci touche tous les pays.</p>
+        <h2>Le Brent et la croissance, année par année</h2>
+        <p>Pour comparer deux grandeurs très différentes sur un seul axe, chaque courbe montre l'écart à sa propre moyenne, en écarts-types. À 0, l'année est dans la moyenne.</p>
+        <div class="paire" id="h1-courbes"></div>
+        <div id="h1-nuage"></div>
+        <h2>Pays par pays</h2>
+        <p id="h1-hasard"></p>
+        <div id="h1-pays"></div>
+        <h2>Le résultat tient-il si l'on change le calcul&nbsp;?</h2>
+        <div id="h1-verifications"></div>
+        <h2>Limites</h2>
+        <ul class="limites" id="h1-limites"></ul>
+      </div>
+    </section>
+
+    <section id="page-h2" hidden>
+      <div class="tete hypothese">
+        <div>
+          <h1>Une rente pétrolière élevée va-t-&#8288;elle avec un meilleur développement humain&nbsp;?</h1>
+          <div id="h2-verdict"></div>
+          <p class="perimetre" id="h2-perimetre"></p>
+        </div>
+        <div id="h2-duel" class="duel"></div>
+      </div>
+      <div class="page">
+        <p>La rente pétrolière est la valeur du pétrole produit moins son coût de production, en pourcentage du PIB. L'indice de développement humain (IDH) combine la santé, l'éducation et le revenu, de 0 à 1.</p>
+        <h2>Rente et IDH</h2>
+        <div id="h2-nuage"></div>
+        <h2>À revenu égal</h2>
+        <p>Un pays riche a presque toujours un IDH plus élevé. Nous calculons donc l'IDH attendu pour le revenu de chaque pays, puis l'écart avec son IDH réel. Un écart négatif signifie que le revenu du pays ne se retrouve pas dans la santé et l'éducation.</p>
+        <div id="h2-ecarts"></div>
+        <h2>Les corrélations calculées</h2>
+        <div id="h2-correlations"></div>
+        <h2>Limites</h2>
+        <ul class="limites" id="h2-limites"></ul>
+      </div>
+    </section>
+
+    <section id="page-h3" hidden>
+      <div class="tete hypothese">
+        <div>
+          <h1>Les producteurs historiques perdent-&#8288;ils des parts face aux nouveaux&nbsp;?</h1>
+          <div id="h3-verdict"></div>
+          <p class="perimetre" id="h3-perimetre"></p>
+        </div>
+        <div id="h3-duel" class="duel"></div>
+      </div>
+      <div class="page">
+        <p id="h3-compensation"></p>
+        <h2>La production africaine depuis 2000</h2>
+        <p id="h3-entrees"></p>
+        <div class="paire">
+          <div id="h3-aires"></div>
+          <div id="h3-part"></div>
+        </div>
+        <p class="source">Les très petits producteurs, moins de 0,3&nbsp;% du total, sont seulement dans le tableau.</p>
+        <h2>Deux effets à ne pas confondre</h2>
+        <p>La part des historiques peut reculer parce que les nouveaux produisent plus, ou parce que les historiques produisent moins. Nous avons séparé ces deux effets, d'abord en volume, puis en points de part.</p>
+        <div id="h3-volumes"></div>
+        <div class="fiche">
+          <h3>En points de part&nbsp;: d'où vient la baisse des historiques</h3>
+          <p>Un signe moins fait baisser la part des historiques, un signe plus la fait monter. Les trois premières lignes s'additionnent pour donner le total.</p>
+          <div id="h3-effets"></div>
+        </div>
+        <h2>Pays par pays</h2>
+        <div id="h3-pays"></div>
+        <h2>Un choix de méthode</h2>
+        <p>Dans les données de l'EIA, la série du Tchad commence en 2003, celles du Niger et du Sénégal en 2004. Commencer une série ne veut pas dire produire&nbsp;: les premières lignes valent zéro au Niger et au Sénégal, et le Sénégal ne produit que depuis 2024. Nous comptons donc les années absentes comme une production nulle. La Banque mondiale le confirme&nbsp;: la rente pétrolière de ces pays y est de 0&nbsp;% du PIB. Les deux Soudans sont réunis, car l'EIA compte la production du Soudan du Sud dans celle du Soudan jusqu'en 2011.</p>
+        <h2>Limites</h2>
+        <ul class="limites" id="h3-limites"></ul>
+      </div>
+    </section>
+
+    <section id="page-donnees" hidden>
+      <div class="tete">
+        <h1>Données et méthode</h1>
+        <p class="chapeau" id="donnees-total"></p>
+        <p class="perimetre" id="donnees-perimetre"></p>
+      </div>
+      <div class="page">
+        <h2>De la source à l'écran</h2>
+        <div class="fiche">
+          <ol class="chaine">
+            <li><strong>Collecter</strong> Cinq scripts Python interrogent deux API, lisent deux fichiers CSV et analysent trois pages de Wikipédia.</li>
+            <li><strong>Nettoyer</strong> Chaque script écarte les valeurs vides et relie chaque pays à son code ISO3.</li>
+            <li><strong>Enregistrer</strong> Les données vont dans MySQL. Relancer la collecte met à jour les lignes sans créer de doublon.</li>
+            <li><strong>Servir</strong> Une API REST écrite avec Flask calcule les hypothèses et renvoie du JSON.</li>
+            <li><strong>Afficher</strong> Cette page appelle l'API avec <code>fetch</code> et dessine les graphiques en SVG, sans bibliothèque.</li>
+          </ol>
+        </div>
+        <h2>Les sources</h2>
+        <div class="tableau" tabindex="0" role="region" aria-label="Sources des données">
+          <table>
+            <thead><tr><th scope="col">Donnée</th><th scope="col">Source</th><th scope="col">Technique</th><th scope="col">Licence</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Rente pétrolière, croissance, PIB par habitant</th><td>Banque mondiale</td><td><a class="badge" href="https://data.worldbank.org/" aria-label="API, ouvrir le site de la Banque mondiale">API</a></td><td>CC BY 4.0</td></tr>
+              <tr><th scope="row">Production de pétrole brut</th><td>EIA</td><td><a class="badge" href="https://www.eia.gov/opendata/" aria-label="API, ouvrir le site de l'EIA">API</a></td><td>Domaine public</td></tr>
+              <tr><th scope="row">Prix quotidien du Brent</th><td>EIA, republié par DataHub</td><td><a class="badge" href="https://github.com/datasets/oil-prices" aria-label="CSV, ouvrir la page de DataHub">CSV</a></td><td>PDDL</td></tr>
+              <tr><th scope="row">Indice de développement humain</th><td>PNUD, rapport 2026</td><td><a class="badge" href="https://hdr.undp.org/" aria-label="CSV, ouvrir le site du PNUD">CSV</a></td><td>CC BY 3.0 IGO</td></tr>
+              <tr><th scope="row">Réserves, production récente, membres de l'OPEP</th><td>Wikipédia</td><td><a class="badge" href="https://en.wikipedia.org/wiki/List_of_countries_by_proven_oil_reserves" aria-label="Scraping, ouvrir la page de Wikipédia">Scraping</a></td><td>CC BY-SA 4.0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>Le classement des pays</h2>
+        <p>Les 54 pays d'Afrique sont classés par une seule règle. Un producteur extrait au moins 10 milliers de barils par jour en 2025. Il est « nouveau » s'il a franchi ce seuil pour la première fois à partir de 2000. Seule exception, le Soudan du Sud est classé parmi les historiques, car ses gisements produisaient déjà avant l'indépendance.</p>
+        <p id="donnees-entrees"></p>
+        <div id="donnees-pays"></div>
+        <h2>Combien de pays dans chaque onglet&nbsp;?</h2>
+        <p>La règle est toujours la même. Mais un calcul ne garde que les pays qui ont assez de données.</p>
+        <div id="donnees-effectifs"></div>
+        <h2>Ce que ces données ne disent pas</h2>
+        <ul class="limites">
+          <li>Une corrélation ne prouve pas une cause.</li>
+          <li>Ce sont des moyennes nationales. Elles ne disent rien du partage des richesses à l'intérieur d'un pays.</li>
+          <li>La rente pétrolière est une estimation, pas une recette réellement encaissée par l'État.</li>
+        </ul>
+        <h2>Journal des collectes</h2>
+        <p>Chaque exécution d'un script est notée, y compris ses échecs. Voici les dix dernières.</p>
+        <div id="donnees-journal"></div>
+      </div>
     </section>
 
     <!-- État commun : chargement, ou erreur avec un bouton pour réessayer -->
-    <div id="etat" class="page" role="status"></div>
+    <div id="etat" role="status"></div>
   </main>
 
-  <footer class="page">
-    <p>Mini-projet du module PRAVAN, USTHB.</p>
+  <footer>
+    <p>Données : Banque mondiale, EIA, DataHub, PNUD et Wikipédia.</p>
   </footer>
 </body>
 </html>
