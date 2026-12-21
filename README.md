@@ -168,7 +168,7 @@ analyse/    calcul des trois hypothèses
 app/        API Flask et page web (HTML, CSS, JavaScript natif)
 collecte/   un script par source, et run_all.py pour tout lancer
 database/   création de la base et contrôles de qualité
-docs/       rapport, méthode, captures d'écran
+docs/       rapport, méthode, image du README
 ```
 
 Technologies : HTML, CSS, JavaScript natif, AJAX (`fetch`), Python, Flask et MySQL. Les graphiques sont dessinés en SVG par notre code, sans bibliothèque.
