@@ -106,13 +106,13 @@ Trois indicateurs prévus au départ ont été remplacés, car leurs données ne
 
 | Année | Événement | Page de référence |
 |---|---|---|
-| 1969 | Adhésion de l'Algérie à l'OPEP | [OPEC](https://en.wikipedia.org/wiki/OPEC) |
+| 1969 | Adhésion de l'Algérie à l'OPEP | [OPEP](https://fr.wikipedia.org/wiki/Organisation_des_pays_exportateurs_de_pétrole) |
 | 1971 | Nationalisation des hydrocarbures | [Sonatrach](https://fr.wikipedia.org/wiki/Sonatrach) |
 | 1973 | Premier choc pétrolier | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
 | 1979 | Deuxième choc pétrolier | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
-| **1986** | **Contre-choc pétrolier** | [Contre-choc pétrolier](https://fr.wikipedia.org/wiki/Contre-choc_pétrolier) |
-| 1994 | Dévaluation du dinar et accord avec le FMI | [Économie de l'Algérie](https://fr.wikipedia.org/wiki/Économie_de_l'Algérie) |
-| 2008 | Prix record, puis chute avec la crise financière | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
+| **1986** | **Contre-choc pétrolier** | [Économie de l'Algérie](https://fr.wikipedia.org/wiki/Économie_de_l'Algérie) |
+| 1994 | Dévaluation du dinar et rééchelonnement de la dette | [Économie de l'Algérie](https://fr.wikipedia.org/wiki/Économie_de_l'Algérie) |
+| 2008 | Prix record, puis chute | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
 | **2014** | **Chute du prix du pétrole** | [Économie de l'Algérie](https://fr.wikipedia.org/wiki/Économie_de_l'Algérie) |
 | **2020** | **Covid-19 et chute de la demande** | [Contre-choc pétrolier](https://fr.wikipedia.org/wiki/Contre-choc_pétrolier) |
 | 2022 | Guerre en Ukraine, Brent au-dessus de 100 dollars | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |

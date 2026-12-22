@@ -1,5 +1,5 @@
 -- Contrôle de la qualité des données après une collecte (lecture seule).
--- Lancement : mysql -u obs_scripts -p --table -e "source database/controles.sql" observatoire_petrole
+-- Lancement : mysql -u obs_scripts -p --table -e "source database/controles.sql" observatoire_algerie
 
 SET NAMES utf8mb4;
 
@@ -9,66 +9,67 @@ FROM journal_collecte
 WHERE id IN (SELECT MAX(id) FROM journal_collecte GROUP BY script)
 ORDER BY script;
 
-SELECT '2. Couverture de chaque indicateur' AS controle;
-SELECT code_indicateur, source, COUNT(*) AS lignes, COUNT(DISTINCT code_iso3) AS pays,
-       MIN(annee) AS debut, MAX(annee) AS fin,
-       ROUND(MIN(valeur), 3) AS mini, ROUND(MAX(valeur), 3) AS maxi
-FROM mesure GROUP BY code_indicateur, source;
+SELECT '2. Couverture de chaque indicateur annuel' AS controle;
+SELECT i.code, i.libelle, COUNT(m.id) AS lignes, MIN(m.annee) AS debut, MAX(m.annee) AS fin,
+       MAX(m.annee) - MIN(m.annee) + 1 - COUNT(m.id) AS annees_manquantes,
+       ROUND(MIN(m.valeur), 3) AS mini, ROUND(MAX(m.valeur), 3) AS maxi
+FROM indicateur i LEFT JOIN mesure m ON m.code_indicateur = i.code
+GROUP BY i.code, i.libelle ORDER BY i.code;
 
-SELECT '3. Pays sans aucune valeur pour un indicateur' AS controle;
-SELECT i.code AS indicateur, GROUP_CONCAT(p.nom ORDER BY p.nom SEPARATOR ', ') AS pays_absents
-FROM indicateur i CROSS JOIN pays p
-LEFT JOIN mesure m ON m.code_iso3 = p.code_iso3 AND m.code_indicateur = i.code
-WHERE m.id IS NULL GROUP BY i.code;
+SELECT '3. Trous dans les séries : une ligne par trou' AS controle;
+-- LEAD donne l'année suivante de la même série : si l'écart dépasse 1, il manque des années.
+SELECT code_indicateur, annee + 1 AS de, suivante - 1 AS a
+FROM (SELECT code_indicateur, annee,
+             LEAD(annee) OVER (PARTITION BY code_indicateur ORDER BY annee) AS suivante
+      FROM mesure) s
+WHERE suivante - annee > 1;
 
-SELECT '4. Années manquantes au milieu d''une série depuis 2000' AS controle;
-SELECT code_indicateur, code_iso3, MIN(annee) AS debut, MAX(annee) AS fin,
-       MAX(annee) - MIN(annee) + 1 - COUNT(*) AS annees_manquantes
-FROM mesure WHERE annee >= 2000
-GROUP BY code_indicateur, code_iso3 HAVING annees_manquantes > 0;
-
-SELECT '5. Séries qui s''arrêtent avant les autres' AS controle;
-SELECT m.code_indicateur, m.code_iso3, MAX(m.annee) AS derniere_annee
-FROM mesure m
-JOIN (SELECT code_indicateur, MAX(annee) AS fin FROM mesure GROUP BY code_indicateur) f
-  ON f.code_indicateur = m.code_indicateur
-GROUP BY m.code_indicateur, m.code_iso3, f.fin HAVING derniere_annee < f.fin
-ORDER BY m.code_indicateur, derniere_annee;
-
-SELECT '6. Valeurs impossibles (doit être vide)' AS controle;
-SELECT code_iso3, code_indicateur, annee, valeur FROM mesure
+SELECT '4. Valeurs impossibles (doit être vide)' AS controle;
+SELECT code_indicateur, annee, valeur FROM mesure
 WHERE (code_indicateur = 'IDH' AND (valeur <= 0 OR valeur >= 1))
-   OR (code_indicateur = 'NY.GDP.PETR.RT.ZS' AND (valeur < 0 OR valeur > 100))
-   OR (code_indicateur LIKE 'NY.GDP.PCAP%' AND valeur <= 0);
+   OR (code_indicateur IN ('TX.VAL.FUEL.ZS.UN', 'INDUSTRIE_ONU', 'NV.AGR.TOTL.ZS', 'CHOMAGE_FMI',
+                           'SL.UEM.TOTL.ZS', 'NY.GDP.PETR.RT.ZS', 'NY.GDP.NGAS.RT.ZS')
+       AND (valeur < 0 OR valeur > 100))
+   OR (code_indicateur IN ('PRIX_PETROLE', 'FI.RES.XGLD.CD', 'PA.NUS.FCRF', 'NY.GDP.PCAP.KD', 'SP.POP.TOTL')
+       AND valeur <= 0);
 
-SELECT '7. Croissances extrêmes depuis 2000 (plus de 25 % en valeur absolue)' AS controle;
-SELECT p.nom, p.statut_producteur, m.annee, ROUND(m.valeur, 1) AS croissance
-FROM mesure m JOIN pays p USING (code_iso3)
-WHERE m.code_indicateur = 'NY.GDP.MKTP.KD.ZG' AND m.annee >= 2000 AND ABS(m.valeur) > 25
-ORDER BY ABS(m.valeur) DESC;
+SELECT '5. Croissances et inflations extrêmes (plus de 20 % en valeur absolue)' AS controle;
+SELECT code_indicateur, annee, ROUND(valeur, 1) AS valeur FROM mesure
+WHERE code_indicateur IN ('NY.GDP.MKTP.KD.ZG', 'FP.CPI.TOTL.ZG') AND ABS(valeur) > 20
+ORDER BY code_indicateur, annee;
+
+SELECT '6. Les deux prix du pétrole : écart sur les années complètes du Brent' AS controle;
+SELECT COUNT(*) AS annees, ROUND(AVG(ABS(b.prix_moyen - m.valeur) / m.valeur) * 100, 2) AS ecart_moyen_pct,
+       ROUND(MAX(ABS(b.prix_moyen - m.valeur) / m.valeur) * 100, 2) AS ecart_max_pct
+FROM prix_brent_annuel b JOIN mesure m ON m.annee = b.annee AND m.code_indicateur = 'PRIX_PETROLE'
+WHERE b.annee > 1987;
+
+SELECT '7. Les deux sources du chômage : écart sur les années communes (en points)' AS controle;
+SELECT COUNT(*) AS annees, ROUND(AVG(ABS(f.valeur - o.valeur)), 2) AS ecart_moyen,
+       ROUND(MAX(ABS(f.valeur - o.valeur)), 2) AS ecart_max
+FROM mesure f JOIN mesure o ON o.annee = f.annee AND o.code_indicateur = 'SL.UEM.TOTL.ZS'
+WHERE f.code_indicateur = 'CHOMAGE_FMI';
 
 SELECT '8. Brent : années incomplètes (moins de 245 jours) et valeurs extrêmes' AS controle;
 SELECT * FROM prix_brent_annuel WHERE nb_jours < 245;
 SELECT MIN(prix_usd) AS mini, MAX(prix_usd) AS maxi, COUNT(*) AS jours FROM prix_brent;
 
-SELECT '9. Production : couverture' AS controle;
-SELECT COUNT(*) AS lignes, COUNT(DISTINCT code_iso3) AS pays, MIN(annee) AS debut, MAX(annee) AS fin
-FROM production;
+SELECT '9. Énergie : couverture' AS controle;
+SELECT produit, flux, unite, COUNT(*) AS lignes, MIN(annee) AS debut, MAX(annee) AS fin,
+       MAX(annee) - MIN(annee) + 1 - COUNT(*) AS annees_manquantes,
+       ROUND(MIN(valeur), 1) AS mini, ROUND(MAX(valeur), 1) AS maxi
+FROM energie GROUP BY produit, flux, unite;
 
-SELECT '10. Statut des pays : la règle des 10 000 barils par jour, recalculée' AS controle;
--- Seule différence attendue : le Soudan du Sud, notre exception.
-SELECT p.nom, p.statut_producteur AS statut_enregistre, r.statut_calcule, r.premiere_annee
-FROM pays p JOIN (
-  SELECT code_iso3, MIN(CASE WHEN barils_jour >= 10000 THEN annee END) AS premiere_annee,
-         CASE WHEN COALESCE(MAX(CASE WHEN annee = 2025 THEN barils_jour END), 0) < 10000 THEN 'non_producteur'
-              WHEN MIN(CASE WHEN barils_jour >= 10000 THEN annee END) < 2000 THEN 'historique'
-              ELSE 'nouveau' END AS statut_calcule
-  FROM production GROUP BY code_iso3) r USING (code_iso3)
-WHERE p.statut_producteur <> r.statut_calcule;
+SELECT '10. Gaz : production moins consommation moins exportations (proche de 0 attendu)' AS controle;
+SELECT ROUND(MIN(p.valeur - c.valeur - e.valeur), 2) AS ecart_min,
+       ROUND(MAX(p.valeur - c.valeur - e.valeur), 2) AS ecart_max
+FROM energie p
+JOIN energie c ON c.produit = 'gaz' AND c.flux = 'consommation' AND c.annee = p.annee
+JOIN energie e ON e.produit = 'gaz' AND e.flux = 'exportations' AND e.annee = p.annee
+WHERE p.produit = 'gaz' AND p.flux = 'production';
 
-SELECT '11. Wikipédia (dernier mois) comparé à la moyenne annuelle 2025 de l''EIA' AS controle;
-SELECT p.nom, w.valeur AS wikipedia, ROUND(pr.barils_jour / 1000) AS eia_2025, w.periode
-FROM scraping_wikipedia w
-JOIN pays p USING (code_iso3)
-JOIN production pr ON pr.code_iso3 = w.code_iso3 AND pr.annee = 2025
-WHERE w.donnee = 'production_recente' AND w.valeur > 0 ORDER BY w.valeur DESC;
+SELECT '11. Chiffres et rangs lus sur Wikipédia' AS controle;
+SELECT donnee, texte_brut, valeur, unite, rang, nb_pays, periode FROM scraping_wikipedia ORDER BY id;
+
+SELECT '12. Événements et phrase de preuve' AS controle;
+SELECT annee, titre, choc, LEFT(texte_brut, 110) AS preuve FROM evenement ORDER BY annee;
