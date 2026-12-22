@@ -1,129 +1,198 @@
 # Sources et hypothèses
 
-**Problématique :** les pays africains producteurs profitent-ils vraiment de leur pétrole ?
+**Problématique :** l'Algérie est-elle prisonnière de son pétrole ? Dans quelle mesure le prix du baril dicte-t-il l'économie et le niveau de vie des Algériens ?
 
-Tous les chiffres de couverture ci-dessous viennent d'appels réels aux sources, faits le 19/12/2026.
+L'étude porte sur l'Algérie seule. Elle suit ses indicateurs dans le temps, sur la plus longue période disponible, en général de 1970 à 2025. Les couvertures indiquées ici viennent d'appels réels aux sources, faits le 22/12/2026.
 
-## 1. Pays étudiés
+## 1. Sources
 
-Nous étudions les 54 pays d'Afrique, classés par **une seule règle**, calculée sur les données de production de l'EIA :
+| Technique | Source | Données pour l'Algérie | Période | Licence |
+|---|---|---|---|---|
+| API REST (JSON) | Banque mondiale, API v2 | 11 indicateurs annuels | selon l'indicateur | CC BY 4.0 |
+| API REST (JSON) | FMI, API DataMapper | chômage, solde courant | 1980-2025 | source à citer |
+| API REST (JSON) | ONU, comptes nationaux | industrie manufacturière, PIB | 1970-2024 | libre, source à citer |
+| API REST (JSON) | EIA, API v2 (clé gratuite) | pétrole et gaz : production, consommation, exportations | 1973-2025 | domaine public |
+| Open data (CSV) | EIA, republié par DataHub | prix quotidien du Brent | 20/05/1987 à aujourd'hui | PDDL |
+| Open data (CSV) | Energy Institute, republié par Our World in Data | prix annuel du pétrole | 1861-2025 | CC BY 4.0 |
+| Open data (CSV) | PNUD, rapport 2026 | indice de développement humain (IDH) | 1990-2025 | CC BY 3.0 IGO |
+| Web scraping (HTML) | Wikipédia | rangs mondiaux, réserves, OPEP, gisements, événements | selon la page | CC BY-SA 4.0 |
 
-| Groupe | Règle | Pays |
+### 1.1 Banque mondiale
+
+- **Adresse :** `https://api.worldbank.org/v2/country/DZA/indicator/{code}?format=json&per_page=200`
+- **Secours :** l'autre API officielle, Data360 (`https://data360api.worldbank.org/data360/data`), si la première est en panne.
+
+| Code | Contenu | Période | Années manquantes | Usage |
+|---|---|---|---|---|
+| `NY.GDP.MKTP.KD.ZG` | croissance du PIB (%) | 1961-2025 | aucune | H1 |
+| `FI.RES.XGLD.CD` | réserves de change, hors or (dollars) | 1960-2025 | aucune | H1 |
+| `PA.NUS.FCRF` | taux de change (dinars pour un dollar) | 1960-2025 | aucune | H1 |
+| `TX.VAL.FUEL.ZS.UN` | carburants (% des exportations de marchandises) | 1966-2024 | 1967, 1972, 1988-1991, 2018-2023 | H2 |
+| `NV.AGR.TOTL.ZS` | agriculture (% du PIB) | 1999-2025 | aucune | H2, contexte |
+| `NY.GDP.PCAP.KD` | PIB par habitant (dollars constants de 2015) | 1960-2025 | aucune | H3 |
+| `FP.CPI.TOTL.ZG` | inflation (%) | 1970-2025 | aucune | H3 |
+| `SL.UEM.TOTL.ZS` | chômage, estimation de l'OIT (% des actifs) | 1991-2025 | aucune | H3, choc de 2020 |
+| `NY.GDP.PETR.RT.ZS` | rente pétrolière (% du PIB) | 1970-2021 | aucune | accueil, contexte |
+| `NY.GDP.NGAS.RT.ZS` | rente gazière (% du PIB) | 1970-2021 | aucune | accueil, contexte |
+| `SP.POP.TOTL` | population | 1960-2025 | aucune | contexte |
+
+Trois indicateurs prévus au départ ont été remplacés, car leurs données ne convenaient pas :
+
+| Indicateur écarté | Problème constaté | Remplaçant |
 |---|---|---|
-| **Producteurs historiques** (14) | au moins 10 000 barils/jour en 2025, et seuil déjà franchi avant 2000 | Algérie (DZA), Angola (AGO), Cameroun (CMR), Congo (COG), RD Congo (COD), Côte d'Ivoire (CIV), Égypte (EGY), Guinée équatoriale (GNQ), Gabon (GAB), Libye (LBY), Nigeria (NGA), Soudan (SDN), Soudan du Sud (SSD), Tunisie (TUN) |
-| **Nouveaux producteurs** (4) | au moins 10 000 barils/jour en 2025, seuil franchi pour la première fois à partir de 2000 | Tchad (TCD, 2003), Ghana (GHA, 2011), Niger (NER, 2012), Sénégal (SEN, 2024) |
-| **Non-producteurs** (36) | moins de 10 000 barils/jour en 2025 | BEN, BWA, BFA, BDI, CPV, CAF, COM, DJI, ERI, SWZ, ETH, GMB, GIN, GNB, KEN, LSO, LBR, MDG, MWI, MLI, MRT, MUS, MAR, MOZ, NAM, RWA, STP, SYC, SLE, SOM, ZAF, TZA, TGO, UGA, ZMB, ZWE |
+| `NV.IND.MANF.ZS`, industrie manufacturière | commence en 1999 et passe de 45,0 % du PIB en 2000 à 10,3 % en 2001 : c'est une rupture de la série, pas une vraie baisse | ONU, depuis 1970 |
+| `BN.CAB.XOKA.GD.ZS`, solde courant | aucune valeur de 1992 à 2004 | FMI, sans trou depuis 1980 |
+| `FI.RES.TOTL.CD`, réserves totales | comprend l'or (73 % du total en 1990), dont la valeur suit le cours de l'or | réserves hors or |
 
-Trois cas particuliers :
+### 1.2 FMI
 
-- **Ouganda, Mozambique, Namibie :** l'EIA indique une production de brut nulle jusqu'en août 2026, dernier mois disponible. Ils ne peuvent donc pas être comptés parmi les nouveaux producteurs.
-- **Soudan du Sud :** sa série commence en 2012, après l'indépendance, mais ses gisements produisaient déjà dans l'ancien Soudan. C'est la seule exception à la règle : nous le classons avec les historiques.
-- **Mauritanie et Afrique du Sud :** elles ont dépassé le seuil dans le passé, mais produisent aujourd'hui moins de 1 000 barils/jour.
+- **Adresse :** `https://www.imf.org/external/datamapper/api/v1/{code}/DZA`, base « Perspectives de l'économie mondiale » d'octobre 2026.
+- **Données :** `LUR`, chômage (1980-2019) ; `BCA_NGDPD`, solde courant en % du PIB (1980-2025).
+- **Prévisions écartées :** le fichier va jusqu'en 2031. Nous gardons seulement les années jusqu'à 2025.
+- **Contrôle :** les deux séries sont proches de celles de la Banque mondiale sur les années communes. L'écart moyen est de 0,2 point pour le solde courant (33 années) et de 0,7 point pour le chômage (29 années).
 
-## 2. Sources
+### 1.3 ONU, comptes nationaux
 
-| Donnée | Technique | Source | Période | Couverture en Afrique | Licence |
-|---|---|---|---|---|---|
-| Rente pétrolière, croissance, PIB/habitant | API REST (JSON) | Banque mondiale | rente 1970-**2021**, autres jusqu'en 2025 | 54 pays (52 pour le PIB/hab. en parité de pouvoir d'achat) | CC BY 4.0 |
-| Production de brut | API REST (JSON) | EIA, API v2 | 1973-2025 | 54 pays | domaine public |
-| Prix du Brent | Open data (CSV) | EIA, republié par DataHub | 20/05/1987 - 15/12/2026, 9 152 jours | sans objet | PDDL |
-| IDH | Open data (CSV) | PNUD, rapport 2026 | 1990-2025 | 54 pays (47 en 2000) | CC BY 3.0 IGO |
-| Réserves, membres de l'OPEP, production récente | Web scraping (HTML) | Wikipédia (en anglais) | selon la page | 19 producteurs dans le tableau de production | CC BY-SA 4.0 |
+- **Adresse :** `https://unstats.un.org/unsd/amaapi/api/Data/basic/{série}` (requête POST avec le code pays 12 et les années).
+- **Calcul :** part de l'industrie = valeur ajoutée manufacturière (série 22, activité 12) divisée par le PIB (série 2).
+- **Contrôle :** sur 2001-2024, le résultat est le même que celui de la Banque mondiale, à 0,2 point près. La série de l'ONU est donc la même mesure, mais plus longue et sans rupture.
+- **Limite :** l'industrie manufacturière comprend le raffinage du pétrole.
 
-### 2.1 Banque mondiale
+### 1.4 EIA
 
-- **API v2 :** `https://api.worldbank.org/v2/country/{ISO3}/indicator/{code}?format=json&per_page=…&page=…`
-- **API Data360 :** `https://data360api.worldbank.org/data360/data?DATABASE_ID=WB_WDI&INDICATOR=WB_WDI_NY_GDP_PETR_RT_ZS&REF_AREA=DZA&skip=0`
-- **Choix :** l'API v2 est la source principale. Elle a été en panne pendant une partie du projet (erreur 502), donc Data360, l'autre API officielle de la Banque mondiale, sert de secours. Data360 couvre les mêmes pays et années, mais avec une version moins récente des données (voir `docs/qualite_donnees.md`).
+- **Adresse :** `https://api.eia.gov/v2/international/data/`, avec `countryRegionId=DZA` et une fréquence annuelle.
+- **Clé gratuite :** le script l'envoie dans l'en-tête `X-Api-Key`, pour qu'elle n'apparaisse jamais dans une adresse.
 
-| Code | Contenu | Usage |
+| Produit | Flux | Unité | Période |
+|---|---|---|---|
+| Pétrole et autres liquides (`53`) | production | milliers de barils par jour | 1973-2025 |
+| Pétrole brut et condensats (`57`) | production | milliers de barils par jour | 1973-2025 |
+| Produits pétroliers (`5`) | consommation | milliers de barils par jour | 1980-2025 |
+| Gaz naturel sec (`26`) | production, consommation | milliards de m³ | 1980-2025 |
+| Gaz naturel sec (`26`) | exportations | milliards de m³ | 1990-2025 |
+
+**Piège repéré :** la série du brut n'est pas continue. En 1984 et de 1992 à 2002, elle ne compte pas les condensats, d'où une fausse chute de 1 170 à 745 milliers de barils par jour en 1992, puis une fausse hausse en 2003. Le total des liquides, lui, est continu. C'est donc lui que nous utilisons.
+
+### 1.5 Prix du pétrole
+
+- **Brent quotidien :** `https://raw.githubusercontent.com/datasets/oil-prices/main/data/brent-daily.csv`. Il commence en mai 1987, donc après le contre-choc de 1986.
+- **Prix annuel long :** `https://ourworldindata.org/grapher/crude-oil-prices.csv`. Il est en dollars par mètre cube : nous le convertissons en dollars par baril (1 baril = 0,158987 m³).
+- **Contrôle :** sur 1988-2025, les deux séries ont un écart moyen de 0,3 %. Nous utilisons la série longue pour les calculs annuels, et le Brent quotidien pour la courbe mensuelle.
+- **Limites :** les prix sont en dollars courants, sans correction de l'inflation. Avant 1976, le prix est celui d'un autre brut de référence, car le Brent n'était pas encore exploité.
+
+### 1.6 IDH
+
+- **Adresse :** `https://hdr.undp.org/sites/default/files/2026_HDR/HDR26_Composite_indices_complete_time_series.csv` (encodage Latin-1, une colonne par année).
+- **Couverture :** 36 années, de 0,591 en 1990 à 0,775 en 2025, sans trou.
+
+### 1.7 Wikipédia
+
+| Page | Repérage | Données |
 |---|---|---|
-| `NY.GDP.PETR.RT.ZS` | rente pétrolière (% du PIB) | H2 |
-| `NY.GDP.MKTP.KD.ZG` | croissance du PIB (% par an) | H1 |
-| `NY.GDP.PCAP.CD` | PIB par habitant (dollars courants) | page Explorer |
-| `NY.GDP.PCAP.PP.KD` | PIB par habitant en parité de pouvoir d'achat (dollars constants de 2021) | H2, comparaison à revenu égal |
-
-**Limites :** la rente s'arrête en 2021. La croissance du Soudan du Sud s'arrête en 2015 et celle de l'Érythrée en 2011.
-
-### 2.2 EIA
-
-- **Route :** `https://api.eia.gov/v2/international/data/` avec `productId=57` (brut et condensats), `activityId=1` (production), l'unité `TBPD` (milliers de barils par jour) et une fréquence annuelle.
-- **Clé gratuite obligatoire :** sans clé, l'API répond 403. Le script l'envoie dans l'en-tête `X-Api-Key`, pour qu'elle n'apparaisse jamais dans une adresse. Le pare-feu de l'EIA refuse les `User-Agent` personnalisés : le script garde celui de `python-requests`.
-- **Vérification :** les valeurs reçues par l'API sont identiques à celles du fichier public `https://www.eia.gov/opendata/bulk/INTL.zip` (17 Mo), qui contient la série `INTL.57-1-{ISO3}-TBPD.A` de chaque pays.
-- **Limite :** 5 000 lignes au maximum par réponse, d'où une pagination.
-
-### 2.3 Prix du Brent
-
-- **Fichier :** `https://raw.githubusercontent.com/datasets/oil-prices/main/data/brent-daily.csv` (colonnes `Date`, `Price`, en dollars par baril).
-- **Contrôle :** les 9 152 prix sont identiques à ceux du fichier Excel officiel de l'EIA (`RBRTEd.xls`). Nous utilisons le CSV car il se lit sans bibliothèque supplémentaire.
-- **Limite :** l'année 1987 est incomplète, et 2026 n'est pas terminée. Les moyennes annuelles utilisables vont de 1988 à 2025. Des jours manquent de 1993 à 2006, dans le fichier officiel aussi, avec un effet négligeable sur ces moyennes.
-
-### 2.4 IDH
-
-- **Fichier :** `https://hdr.undp.org/sites/default/files/2026_HDR/HDR26_Composite_indices_complete_time_series.csv` (colonnes `iso3`, `country`, `hdi_1990` à `hdi_2025`).
-- **Attention :** le fichier est encodé en Latin-1, pas en UTF-8. Il a une colonne par année, à transformer en une ligne par année.
-- **Limite :** l'IDH de 2000 manque pour 7 pays (BFA, ERI, GNB, STP, SYC, SOM, SSD).
-
-### 2.5 Wikipédia
-
-| Page | Tableau à repérer | Données |
-|---|---|---|
-| `List_of_countries_by_oil_production` | en-tête « Crude oil extracted » | production du dernier mois publié (janvier 2026) |
-| `List_of_countries_by_proven_oil_reserves` | en-têtes « U.S. EIA », « OPEC », « BP » | réserves prouvées, en millions de barils |
-| `OPEC` | « Duration of membership » et « Membership years » | membres actuels et anciens, avec les dates |
+| [List of countries by oil production](https://en.wikipedia.org/wiki/List_of_countries_by_oil_production) | en-tête « Crude oil extracted » | production et rang mondial (17ᵉ sur 101, janvier 2026) |
+| [List of countries by proven oil reserves](https://en.wikipedia.org/wiki/List_of_countries_by_proven_oil_reserves) | en-tête « U.S. EIA » | réserves de pétrole et rang (16ᵉ) |
+| [List of countries by natural gas production](https://en.wikipedia.org/wiki/List_of_countries_by_natural_gas_production) | en-tête « Natural Gas Production » | production de gaz et rang (10ᵉ sur 77, 2025) |
+| [List of countries by natural gas proven reserves](https://en.wikipedia.org/wiki/List_of_countries_by_natural_gas_proven_reserves) | en-tête « U.S. EIA » | réserves de gaz et rang (11ᵉ) |
+| [OPEC](https://en.wikipedia.org/wiki/OPEC) | en-tête « Duration of membership » | date d'adhésion (1969) |
+| [Sonatrach](https://en.wikipedia.org/wiki/Sonatrach) | en-têtes « Field » et « Annual production » | gisements de Hassi Messaoud et Hassi R'Mel |
+| Pages de la partie 2 | phrase qui contient l'année et le mot cherché | événements |
 
 - **Règles du site :** `robots.txt` autorise `/wiki/`. Le script s'identifie avec un `User-Agent` explicite et attend entre deux pages.
-- **Nettoyage nécessaire :** notes `[1]`, séparateurs de milliers, mentions `( OPEC )` et `*` collées au nom, et correspondance nom → ISO3. Pièges repérés : « Papua New Guinea », « Congo » et « DR Congo », « Niger » et « Nigeria ».
-- **Limite :** la production affichée provient elle-même de l'EIA. Elle ne peut donc pas servir à confirmer l'EIA. Pour les réserves, nous retenons la colonne « U.S. EIA », la plus complète.
+- **Rang :** il n'est pas écrit dans les pages. Nous le calculons en classant les pays, sans les lignes de total.
+- **Nettoyage :** notes `[1]`, séparateurs de milliers, mentions `( OPEC )` et `*` collées aux noms.
+- **Limite :** la production affichée vient elle-même de l'EIA. Elle ne peut donc pas servir à confirmer l'EIA.
+
+## 2. Événements affichés sur les courbes
+
+| Année | Événement | Page de référence |
+|---|---|---|
+| 1969 | Adhésion de l'Algérie à l'OPEP | [OPEC](https://en.wikipedia.org/wiki/OPEC) |
+| 1971 | Nationalisation des hydrocarbures | [Sonatrach](https://fr.wikipedia.org/wiki/Sonatrach) |
+| 1973 | Premier choc pétrolier | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
+| 1979 | Deuxième choc pétrolier | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
+| **1986** | **Contre-choc pétrolier** | [Contre-choc pétrolier](https://fr.wikipedia.org/wiki/Contre-choc_pétrolier) |
+| 1994 | Dévaluation du dinar et accord avec le FMI | [Économie de l'Algérie](https://fr.wikipedia.org/wiki/Économie_de_l'Algérie) |
+| 2008 | Prix record, puis chute avec la crise financière | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
+| **2014** | **Chute du prix du pétrole** | [Économie de l'Algérie](https://fr.wikipedia.org/wiki/Économie_de_l'Algérie) |
+| **2020** | **Covid-19 et chute de la demande** | [Contre-choc pétrolier](https://fr.wikipedia.org/wiki/Contre-choc_pétrolier) |
+| 2022 | Guerre en Ukraine, Brent au-dessus de 100 dollars | [Choc pétrolier](https://fr.wikipedia.org/wiki/Choc_pétrolier) |
+
+En gras, les trois chocs étudiés dans H3.
 
 ## 3. Hypothèses et méthodes
 
-Les critères de décision sont fixés ici, **avant** de calculer les résultats. Le seuil de signification est de 5 % (p < 0,05). Quand les coefficients de Pearson et de Spearman sont tous les deux calculés, c'est **Spearman qui décide**, car il résiste mieux aux valeurs extrêmes.
+Les critères de décision sont fixés ici, **avant** de lancer les tests. Le seuil de signification est de 5 % (p < 0,05). Quand nous calculons les corrélations de Pearson et de Spearman, c'est **Spearman qui décide**, car elle résiste mieux aux valeurs extrêmes.
 
-### H1 : la croissance des producteurs suit le prix du Brent
+Trois verdicts sont possibles : **confirmée**, **nuancée** ou **non confirmée**. Nous n'écrivons pas « rejetée », car un test non significatif ne prouve pas l'absence de lien.
 
-- **Variables :** variation annuelle du Brent moyen (%), croissance annuelle du PIB (%).
-- **Échantillon :** 2000-2025, pour les producteurs ayant au moins 20 ans de croissance connue et de production au-dessus du seuil de 10 000 barils/jour, soit 14 pays. Le Ghana, le Niger, le Sénégal et le Soudan du Sud ont trop peu d'années.
-- **Méthode :**
-  1. corrélations de Pearson et de Spearman par pays, sans décalage puis avec un an de décalage ;
-  2. même calcul sur la croissance moyenne des producteurs, puis sur celle de 34 non-producteurs (sans Djibouti ni l'Érythrée, qui n'ont que 12 années) ;
-  3. régression linéaire simple croissance ~ variation du Brent.
-- **Confirmée si** la corrélation moyenne des producteurs est positive et significative, si elle est plus forte que celle des non-producteurs et si elle est significative dans plus de la moitié des 14 pays. **Nuancée** si une partie seulement est vraie, **non confirmée** si rien ne l'est (nous avions d'abord écrit « rejetée » : seul le mot a changé après le calcul, car un test non significatif ne prouve pas l'absence de lien). Ces trois conditions sont examinées pour chaque décalage, et nous retenons celui où la corrélation des producteurs est la plus forte.
-- **Vérification :** le calcul est refait sans la Libye, puis sans l'année 2020, pour voir si le résultat dépend de ces cas extrêmes.
-- **Écart entre les deux groupes :** un test de Williams dit si l'écart entre la corrélation des producteurs et celle des non-producteurs est significatif. Ce test a été ajouté après les premiers calculs. Il ne change pas le verdict, mais il limite ce que nous pouvons affirmer.
-- **Graphiques :** deux courbes superposées (Brent et croissance), nuage de points avec droite de régression.
-- **Limites :** la guerre civile en Libye donne des valeurs extrêmes (-50 % en 2011, +87 % en 2012), d'où l'usage de Spearman. Les crises mondiales comme celle de 2020 font baisser à la fois le Brent et la croissance. Avec autant de tests, quelques-uns peuvent être significatifs par hasard.
+### H1 : le baril commande l'économie
 
-### H2 : une rente élevée ne s'accompagne pas d'un IDH plus élevé
+> Les variations du prix du pétrole se retrouvent dans la croissance, les réserves de change, le solde courant et le taux de change du dinar, la même année ou l'année suivante.
 
-- **Variables :** rente moyenne 2000-2021 (% du PIB), IDH en 2021, progression de l'IDH entre 2000 et 2021, PIB par habitant en parité de pouvoir d'achat.
-- **Échantillon :** 53 pays pour le niveau d'IDH, 47 pour la progression, 51 pour la comparaison à revenu égal.
-- **Méthode :**
-  1. corrélation entre la rente et l'IDH, puis entre la rente et la progression de l'IDH ;
-  2. comparaison à revenu égal : une régression donne l'IDH attendu pour le PIB par habitant de chaque pays, puis on regarde si les pays à forte rente sont au-dessus ou au-dessous. La régression porte sur le logarithme du PIB par habitant, car 1 000 dollars de plus comptent beaucoup pour un pays pauvre et peu pour un pays riche. Un pays est « à forte rente » si sa rente moyenne atteint 10 % du PIB, soit 9 pays (8 ont un PIB par habitant connu). Le test de Mann-Whitney compare leurs écarts à ceux des autres pays.
-- **Confirmée si** la rente n'est pas liée positivement à l'IDH et si les pays à forte rente ont un IDH significativement inférieur à celui attendu pour leur revenu. **Nuancée** si une seule condition est vraie, **rejetée** si aucune ne l'est.
-- **Graphiques :** nuage de points étiqueté (rente et IDH), barres classées par écart à l'IDH attendu.
-- **Limites :** l'analyse s'arrête en 2021, comme la rente. L'IDH contient déjà le revenu par habitant, ce qui lie en partie les deux mesures. Ne pas trouver de lien ne prouve pas qu'il n'existe pas.
+- **Variables :** variation annuelle du prix du pétrole (%), comparée à quatre indicateurs :
 
-### H3 : les producteurs historiques perdent des parts face aux nouveaux
+| Indicateur | Mesure comparée | Sens attendu si le pétrole monte | Années |
+|---|---|---|---|
+| Croissance du PIB | taux de croissance (%) | hausse | 1971-2025 |
+| Réserves de change hors or | variation (%) | hausse | 1971-2025 |
+| Solde courant | variation (points de PIB) | hausse | 1981-2025 |
+| Dinars pour un dollar | variation (%) | baisse : le dinar se renforce | 1971-2025 |
 
-- **Variables :** production annuelle de brut par pays (milliers de barils par jour).
-- **Échantillon :** les 18 producteurs, 2000-2025.
-- **Méthode :**
-  1. part de chaque groupe dans la production africaine, en comparant les moyennes 2000-2002 et 2023-2025 pour ne pas dépendre d'une seule année ;
-  2. taux de croissance annuel moyen par pays ;
-  3. séparation des deux effets, la baisse des historiques et la hausse des nouveaux :
-     - en volume : combien de barils chaque groupe a gagnés ou perdus ;
-     - en points de part : on fait varier un seul groupe à la fois, les autres restant à leur niveau de départ. Comme le résultat dépend de l'ordre choisi, on calcule tous les ordres possibles et on prend la moyenne ;
-  4. même calcul depuis le sommet des historiques (la période de trois ans où leur production est la plus forte), en complément.
-- **Confirmée si** la part des historiques baisse et si la hausse des nouveaux explique la plus grande partie de cette baisse. **Nuancée** si la baisse vient surtout du recul des historiques, **rejetée** si leur part ne baisse pas.
-- **Graphiques :** aires empilées par groupe, tableau des évolutions par pays.
-- **Premier constat, fait en vérifiant les données :** la part des nouveaux passe de 0,1 % en 2000 à 7,3 % en 2025. Le mouvement existe, mais il reste limité.
-- **Années absentes :** elles comptent comme une production nulle, et les deux Soudans sont réunis dans le tableau par pays (justification dans `docs/qualite_donnees.md`, partie 6).
-- **Limites :** quatre nouveaux producteurs seulement, dont le Sénégal qui n'a que deux années de production. Les réserves lues sur Wikipédia montrent que d'autres pays peuvent suivre : l'Ouganda a par exemple 2 500 millions de barils de réserves et aucune production.
+- **Méthode :** corrélations de Pearson et de Spearman, la même année puis avec un an de décalage. Régression linéaire simple de la croissance sur la variation du prix. Les corrélations sur les niveaux sont données à titre d'information : deux séries qui montent toutes les deux avec le temps semblent liées même sans rapport entre elles.
+- **Un indicateur « suit le baril »** si la corrélation a le sens attendu et si p < 0,025 pour l'un des deux décalages. Le seuil est divisé par deux parce que nous faisons deux essais.
+- **Confirmée** si au moins 3 indicateurs sur 4 suivent le baril, **nuancée** si 1 ou 2, **non confirmée** si aucun.
+- **Graphiques :** prix du pétrole et indicateur choisi sur deux axes, avec les événements ; nuage de points avec la droite de régression.
+- **Limites :** le dinar a été fixé par l'État pendant une grande partie de la période. La croissance dépend aussi des volumes produits, du climat et de la situation politique, en particulier dans les années 1990.
+
+### H2 : pas de vraie diversification
+
+> Les hydrocarbures restent au-dessus de 90 % des exportations, et la part de l'industrie manufacturière dans le PIB ne progresse pas.
+
+- **Variables :** part des carburants dans les exportations de marchandises (47 années entre 1966 et 2024) ; part de l'industrie manufacturière dans le PIB (1970-2024).
+- **Méthode :** moyenne par décennie ; tendance par régression linéaire sur le temps (pente et p-value).
+- **Deux conditions :**
+  1. la moyenne de chaque décennie depuis 1980 et la dernière valeur connue sont au moins égales à 90 % ;
+  2. la pente de la part de l'industrie n'est pas positive et significative.
+- **Confirmée** si les deux conditions sont vraies, **nuancée** si une seule l'est, **non confirmée** si aucune ne l'est.
+- **Graphiques :** les deux courbes avec leur tendance ; barres par décennie.
+- **Limites :** l'Algérie n'a pas déclaré ses exportations par produit de 2018 à 2023, y compris dans les bases de l'ONU (Comtrade) et de l'OMC. Ces années restent vides sur les graphiques. L'année 2024 est donc isolée. La part des carburants dépend aussi du prix : elle baisse quand le baril baisse, sans que le pays se diversifie.
+
+### H3 : les chocs pétroliers touchent le niveau de vie
+
+> Après chaque chute forte du prix (1986, 2014, 2020), le PIB par habitant, le chômage et l'inflation se dégradent, et le recul dure plusieurs années.
+
+- **Variables :** PIB par habitant en dollars constants, taux de chômage, inflation.
+- **Méthode :** étude d'événements. Pour chaque choc, nous comparons la moyenne des 3 années avant et celle des 3 années après, sans l'année du choc. La durée du recul est le nombre d'années avant que le PIB par habitant retrouve sa moyenne d'avant le choc.
+
+| Choc | Avant | Après | Source du chômage |
+|---|---|---|---|
+| 1986 | 1983-1985 | 1987-1989 | FMI |
+| 2014 | 2011-2013 | 2015-2017 | FMI |
+| 2020 | 2017-2019 | 2021-2023 | OIT, par la Banque mondiale |
+
+- **Un choc « touche le niveau de vie »** si au moins 2 indicateurs sur 3 se dégradent : PIB par habitant plus bas, chômage plus haut, inflation plus haute.
+- **Confirmée** si les trois chocs touchent le niveau de vie et si le recul du PIB par habitant dure au moins 2 ans à chaque fois. **Nuancée** si c'est vrai pour une partie des chocs. **Non confirmée** si aucun choc ne le touche.
+- **Graphiques :** une petite courbe par choc, centrée sur l'année du choc ; IDH en complément.
+- **Limites :** trois chocs ne suffisent pas pour un test statistique, nous décrivons donc ce qui s'est passé. En 2020, l'effet du pétrole se mélange à celui du confinement. Les chiffres du chômage des années 1980 sont des estimations.
+
+### H4 (complément) : moins de pétrole à vendre
+
+> La production de pétrole stagne ou décline pendant que la consommation intérieure augmente, ce qui réduit la part exportable.
+
+- **Variables :** production de pétrole et autres liquides, consommation de produits pétroliers (1980-2025, en milliers de barils par jour).
+- **Calcul :** part exportable = (production − consommation) / production.
+- **Méthode :** tendance de chaque série par régression linéaire sur le temps.
+- **Trois conditions :**
+  1. la pente de la production n'est pas positive et significative ;
+  2. celle de la consommation est positive et significative ;
+  3. celle de la part exportable est négative et significative.
+- **Confirmée** si les trois conditions sont vraies, **nuancée** si une ou deux le sont, **non confirmée** si aucune ne l'est. Le même calcul depuis le sommet de la production est donné en complément, sans changer le verdict.
+- **Graphique :** deux courbes sur la même échelle, avec l'écart grisé. Le gaz est présenté de la même façon.
+- **Limite :** la part exportable est un maximum théorique, pas les exportations réelles.
 
 ## 4. Ce que les données ne permettent pas
 
 - Une corrélation ne prouve pas une cause.
-- Les données sont nationales : elles ne disent rien de la répartition des richesses à l'intérieur d'un pays.
-- La rente pétrolière est une estimation de la Banque mondiale, pas une recette réellement encaissée par l'État.
+- Dans une série annuelle, une année ressemble souvent à la précédente. Les p-values des tendances (H2 et H4) sont donc trop optimistes.
+- Les moyennes nationales ne disent rien des écarts entre les régions ou entre les ménages.
+- La rente pétrolière est une estimation de la Banque mondiale, pas une recette encaissée par l'État.
