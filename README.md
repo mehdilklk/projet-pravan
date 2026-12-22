@@ -23,10 +23,10 @@ PRAVAN
 
 ## Étudiants
 
-- [NOM 1]
-- [NOM 2]
-- [NOM 3]
-- [NOM 4]
+- CHIBANI Abderahmen Mohamed El Hachemi
+- ABID Ibrahim
+- NAIDJAOUI Mohamed El Mehdi
+- MEHDI Abderrahmane
 
 ## Concepts clés
 
@@ -93,12 +93,12 @@ Relancer la collecte met les données à jour sans créer de doublon. Trois sér
 |---|---|---|
 | H1, économie | 2 indicateurs sur 4 suivent le baril : le solde courant (+0,71) et les réserves de change (+0,38) | **Nuancée** |
 | H2, diversification | Les carburants font au moins 93 % des exportations dans chaque décennie depuis 1980 | **Confirmée** |
-| H3, niveau de vie | Le PIB par habitant reste 18 ans sous son niveau d'avant 1986, mais ne recule pas après 2014 | **Nuancée** |
+| H3, niveau de vie | Temps passé par le PIB par habitant sous son niveau d'avant le choc : 18 ans (1986), 0 an (2014), 4 ans (2020) | **Nuancée** |
 | H4, pétrole à vendre | La part exportable passe de 89 % (1980) à 66 % (2025) de la production | **Nuancée** |
 
 - **H1** : pour la croissance (p = 0,082) et le dinar (p = 0,101), aucun lien n'est démontré. Un modèle qui prévoit la croissance avec le seul prix du baril se trompe plus (1,6 point) que la simple moyenne du passé (1,4 point).
 - **H2** : l'industrie manufacturière recule, de 11,8 % du PIB en 1970 à 9,5 % en 2024. L'agriculture progresse, de 11,1 % en 1999 à 14,5 % en 2025, mais presque sans effet sur les exportations.
-- **H3** : les trois chocs dégradent au moins deux mesures sur trois. La durée du recul, elle, change beaucoup : 18 ans après 1986, aucun recul après 2014, 4 ans après 2020.
+- **H3** : après chaque choc, au moins deux mesures sur trois se dégradent. Pour 2014, c'est de justesse : l'inflation n'a monté que de 0,03 point. Le PIB par habitant n'est alors pas passé sous son niveau d'avant le choc, mais il a perdu 2 % entre 2016 et 2019.
 - **H4** : la consommation a été multipliée par 3,9 depuis 1980. L'hypothèse n'est que nuancée, car la production de 2025 reste plus haute que celle de 1980, malgré une baisse de 28 % depuis 2008.
 
 Une corrélation ne prouve pas une cause, et ces moyennes nationales ne disent rien des écarts entre les régions ou entre les ménages.
