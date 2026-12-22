@@ -2,13 +2,15 @@
 Serveur Flask : sert la page unique de l'application et l'API REST (JSON).
 
     GET /                                   page de l'application
-    GET /api/pays?statut=historique         liste des pays
-    GET /api/indicateurs                    liste des indicateurs
-    GET /api/series?pays=DZA,NGA&indicateur=IDH&debut=2000&fin=2021
-    GET /api/production?pays=DZA,NGA&debut=2000&fin=2025
+    GET /api/indicateurs                    liste des indicateurs annuels
+    GET /api/series?indicateurs=IDH,PRIX_PETROLE&debut=1990&fin=2025
     GET /api/brent?granularite=annuelle     ou mensuelle
-    GET /api/hypotheses/h1                  ou h2, h3
-    GET /api/stats                          chiffres de la page d'accueil
+    GET /api/energie?produit=petrole&flux=production
+                                            produit : petrole, gaz
+                                            flux : production, consommation, exportations
+    GET /api/evenements                     repères affichés sur les courbes
+    GET /api/hypotheses/h1                  ou h2, h3, h4
+    GET /api/stats                          chiffres clés de la page d'accueil
     GET /api/collecte/journal               dernières collectes
 
 Toutes les réponses ont la même forme :
@@ -28,16 +30,17 @@ from werkzeug.exceptions import HTTPException
 # Permet d'importer les dossiers voisins collecte/ et analyse/
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from analyse.hypotheses import calcul_h1, calcul_h2, calcul_h3
+from analyse.hypotheses import calcul_h1, calcul_h2, calcul_h3, calcul_h4
 from collecte.db import connexion
 
 app = Flask(__name__)
 app.json.ensure_ascii = False   # garde les accents lisibles dans le JSON
 app.json.sort_keys = False      # garde l'ordre des champs tel que nous l'écrivons
 
-STATUTS = ("historique", "nouveau", "non_producteur")
 ANNEE_MIN, ANNEE_MAX = 1960, 2100
-CALCULS = {"h1": calcul_h1, "h2": calcul_h2, "h3": calcul_h3}
+PRODUITS = ("petrole", "gaz")
+FLUX = ("production", "consommation", "exportations")
+CALCULS = {"h1": calcul_h1, "h2": calcul_h2, "h3": calcul_h3, "h4": calcul_h4}
 
 
 # --- Outils -----------------------------------------------------------------
@@ -58,20 +61,16 @@ def reponse(data, **meta):
     return jsonify({"data": data, "meta": meta})
 
 
-def parametre_pays():
-    """Lit ?pays=DZA,NGA, vérifie que les codes existent et renvoie {code: nom}."""
-    codes = {c.strip().upper() for c in request.args.get("pays", "").split(",") if c.strip()}
-    if not codes:
-        abort(400, "Le paramètre 'pays' est obligatoire, par exemple ?pays=DZA,NGA")
-    connus = {p["code_iso3"]: p["nom"] for p in lire("SELECT code_iso3, nom FROM pays")}
-    inconnus = sorted(codes - connus.keys())
-    if inconnus:
-        abort(400, "Code pays inconnu : " + ", ".join(inconnus))
-    return {code: connus[code] for code in sorted(codes)}
+def parametre_choix(nom, choix):
+    """Lit un paramètre qui doit être une des valeurs autorisées."""
+    valeur = request.args.get(nom)
+    if valeur not in choix:
+        abort(400, f"Le paramètre '{nom}' doit valoir : " + ", ".join(choix))
+    return valeur
 
 
 def parametre_periode():
-    """Lit ?debut=2000&fin=2025 et vérifie que ce sont des années dans le bon ordre."""
+    """Lit ?debut=1970&fin=2025 et vérifie que ce sont des années dans le bon ordre."""
     annees = []
     for nom, defaut in (("debut", ANNEE_MIN), ("fin", ANNEE_MAX)):
         texte = request.args.get(nom, str(defaut))
@@ -83,15 +82,6 @@ def parametre_periode():
     return annees
 
 
-def en_series(lignes, noms):
-    """Regroupe des lignes (code_iso3, annee, valeur) en une série par pays."""
-    series = {code: {"code_iso3": code, "nom": nom, "points": []} for code, nom in noms.items()}
-    for ligne in lignes:
-        series[ligne["code_iso3"]]["points"].append(
-            {"annee": ligne["annee"], "valeur": ligne["valeur"]})
-    return list(series.values())
-
-
 # --- Page de l'application ----------------------------------------------------
 
 @app.get("/")
@@ -101,25 +91,11 @@ def accueil():
 
 # --- API : données ------------------------------------------------------------
 
-@app.get("/api/pays")
-def api_pays():
-    statut = request.args.get("statut")
-    if statut is not None and statut not in STATUTS:
-        abort(400, "Le paramètre 'statut' doit valoir : " + ", ".join(STATUTS))
-    # Si statut est absent (NULL), la condition est vraie pour tous les pays
-    lignes = lire(
-        "SELECT code_iso3, nom, region, statut_producteur, membre_opep FROM pays"
-        " WHERE %s IS NULL OR statut_producteur = %s ORDER BY nom", (statut, statut))
-    for ligne in lignes:
-        ligne["membre_opep"] = bool(ligne["membre_opep"])   # MySQL renvoie 0 ou 1
-    return reponse(lignes, nombre=len(lignes),
-                   source="Classement : production de l'EIA ; OPEP : Wikipédia")
-
-
 @app.get("/api/indicateurs")
 def api_indicateurs():
     lignes = lire(
-        "SELECT i.code, i.libelle, i.unite, i.source, MIN(m.annee) AS debut, MAX(m.annee) AS fin"
+        "SELECT i.code, i.libelle, i.unite, i.source, MIN(m.annee) AS debut, MAX(m.annee) AS fin,"
+        " COUNT(m.annee) AS nb_annees"
         " FROM indicateur i LEFT JOIN mesure m ON m.code_indicateur = i.code"
         " GROUP BY i.code, i.libelle, i.unite, i.source ORDER BY i.libelle")
     return reponse(lignes, nombre=len(lignes))
@@ -127,32 +103,25 @@ def api_indicateurs():
 
 @app.get("/api/series")
 def api_series():
-    noms = parametre_pays()
+    codes = [c.strip() for c in request.args.get("indicateurs", "").split(",") if c.strip()]
+    if not codes:
+        abort(400, "Le paramètre 'indicateurs' est obligatoire, par exemple ?indicateurs=IDH,PRIX_PETROLE")
     debut, fin = parametre_periode()
-    code = request.args.get("indicateur", "")
-    trouve = lire("SELECT code, libelle, unite, source FROM indicateur WHERE code = %s", (code,))
-    if not trouve:
-        abort(400, "Le paramètre 'indicateur' est absent ou inconnu (liste : /api/indicateurs)")
-    # PyMySQL transforme la liste de codes en ('DZA','NGA') en protégeant chaque valeur
-    lignes = lire(
-        "SELECT code_iso3, annee, valeur FROM mesure"
-        " WHERE code_indicateur = %s AND code_iso3 IN %s AND annee BETWEEN %s AND %s"
-        " ORDER BY code_iso3, annee", (trouve[0]["code"], list(noms), debut, fin))
-    return reponse(en_series(lignes, noms), indicateur=trouve[0]["code"],
-                   libelle=trouve[0]["libelle"], unite=trouve[0]["unite"],
-                   source=trouve[0]["source"], nombre=len(lignes))
 
+    # PyMySQL transforme la liste de codes en ('IDH','PRIX_PETROLE') en protégeant chaque valeur
+    connus = {i["code"]: i for i in lire(
+        "SELECT code, libelle, unite, source FROM indicateur WHERE code IN %s", (codes,))}
+    inconnus = [c for c in codes if c not in connus]
+    if inconnus:
+        abort(400, "Indicateur inconnu : " + ", ".join(inconnus) + " (liste : /api/indicateurs)")
 
-@app.get("/api/production")
-def api_production():
-    noms = parametre_pays()
-    debut, fin = parametre_periode()
     lignes = lire(
-        "SELECT code_iso3, annee, barils_jour AS valeur FROM production"
-        " WHERE code_iso3 IN %s AND annee BETWEEN %s AND %s ORDER BY code_iso3, annee",
-        (list(noms), debut, fin))
-    return reponse(en_series(lignes, noms), libelle="Production de pétrole brut",
-                   unite="barils par jour", source="EIA", nombre=len(lignes))
+        "SELECT code_indicateur, annee, valeur FROM mesure"
+        " WHERE code_indicateur IN %s AND annee BETWEEN %s AND %s ORDER BY annee", (codes, debut, fin))
+    series = [{**connus[code], "points": [{"annee": l["annee"], "valeur": l["valeur"]}
+                                          for l in lignes if l["code_indicateur"] == code]}
+              for code in dict.fromkeys(codes)]   # sans répétition, dans l'ordre demandé
+    return reponse(series, pays="Algérie", nombre=len(lignes))
 
 
 @app.get("/api/brent")
@@ -175,49 +144,70 @@ def api_brent():
                    unite="dollars par baril", source="EIA, via DataHub", nombre=len(lignes))
 
 
+@app.get("/api/energie")
+def api_energie():
+    produit, flux = parametre_choix("produit", PRODUITS), parametre_choix("flux", FLUX)
+    lignes = lire("SELECT annee, valeur, unite, source FROM energie"
+                  " WHERE produit = %s AND flux = %s ORDER BY annee", (produit, flux))
+    if not lignes:
+        abort(404, "Pas de données dans la base pour ce produit et ce flux")
+    return reponse([{"annee": l["annee"], "valeur": l["valeur"]} for l in lignes],
+                   produit=produit, flux=flux, unite=lignes[0]["unite"], source=lignes[0]["source"],
+                   nombre=len(lignes))
+
+
+@app.get("/api/evenements")
+def api_evenements():
+    lignes = lire("SELECT annee, titre, description, choc, texte_brut AS preuve, source"
+                  " FROM evenement ORDER BY annee")
+    for ligne in lignes:
+        ligne["choc"] = bool(ligne["choc"])   # MySQL renvoie 0 ou 1
+    return reponse(lignes, nombre=len(lignes), source="Wikipédia")
+
+
 # --- API : analyses et suivi ----------------------------------------------------
 
 @app.get("/api/hypotheses/<nom>")
 def api_hypotheses(nom):
     if nom not in CALCULS:
-        abort(404, "Hypothèse inconnue : choisir h1, h2 ou h3")
+        abort(404, "Hypothèse inconnue : choisir h1, h2, h3 ou h4")
     conn = connexion()
     try:
         resultat = CALCULS[nom](conn)
     finally:
         conn.close()
     return reponse(resultat, hypothese=nom.upper(),
-                   source="Calculs du projet, données Banque mondiale, EIA et PNUD")
+                   source="Calculs du projet, données Banque mondiale, FMI, ONU, EIA et Energy Institute")
 
 
 @app.get("/api/stats")
 def api_stats():
+    # Dernière valeur connue de chaque indicateur utile à la page d'accueil
+    codes = ["NY.GDP.PETR.RT.ZS", "NY.GDP.NGAS.RT.ZS", "TX.VAL.FUEL.ZS.UN", "PRIX_PETROLE", "SP.POP.TOTL"]
+    dernieres = lire(
+        "SELECT m.code_indicateur, m.annee, m.valeur, i.unite, i.source FROM mesure m"
+        " JOIN indicateur i ON i.code = m.code_indicateur"
+        " WHERE m.code_indicateur IN %s AND m.annee ="
+        " (SELECT MAX(annee) FROM mesure WHERE code_indicateur = m.code_indicateur)", (codes,))
+    energie = lire(
+        "SELECT produit, flux, annee, valeur, unite FROM energie e WHERE annee ="
+        " (SELECT MAX(annee) FROM energie WHERE produit = e.produit AND flux = e.flux)")
+    wikipedia = lire("SELECT donnee, valeur, unite, rang, nb_pays, periode, url_page"
+                     " FROM scraping_wikipedia ORDER BY id")
     lignes = lire(
-        "SELECT (SELECT COUNT(*) FROM pays) AS pays,"
-        " (SELECT COUNT(*) FROM mesure) AS mesures,"
-        " (SELECT COUNT(*) FROM production) AS productions,"
+        "SELECT (SELECT COUNT(*) FROM mesure) AS mesures, (SELECT COUNT(*) FROM energie) AS energie,"
         " (SELECT COUNT(*) FROM prix_brent) AS prix_brent,"
-        " (SELECT COUNT(*) FROM scraping_wikipedia) AS donnees_wikipedia")[0]
-    statuts = lire("SELECT statut_producteur, COUNT(*) AS nombre FROM pays GROUP BY statut_producteur")
-    # Dernière année de production : total africain et part de chaque groupe
-    production = lire(
-        "SELECT p.statut_producteur, pr.annee, SUM(pr.barils_jour) AS barils_jour"
-        " FROM production pr JOIN pays p ON p.code_iso3 = pr.code_iso3"
-        " WHERE pr.annee = (SELECT MAX(annee) FROM production)"
-        " GROUP BY p.statut_producteur, pr.annee")
-    volumes = {l["statut_producteur"]: int(l["barils_jour"]) for l in production}
-    total = sum(volumes.values())
+        " (SELECT COUNT(*) FROM scraping_wikipedia) AS chiffres_wikipedia,"
+        " (SELECT COUNT(*) FROM evenement) AS evenements")[0]
     derniere = lire("SELECT MAX(fin) AS fin FROM journal_collecte WHERE statut = 'succes'")[0]["fin"]
     return reponse({
-        "lignes_collectees": {**lignes, "total": sum(lignes.values()) - lignes["pays"]},
-        "pays_par_statut": {l["statut_producteur"]: l["nombre"] for l in statuts},
-        "production_africaine": {
-            "annee": production[0]["annee"] if production else None,
-            "barils_jour": total,
-            "part_par_statut": {s: round(v / total * 100, 2) for s, v in volumes.items()} if total else {},
-        },
+        "indicateurs": {l.pop("code_indicateur"): l for l in dernieres},
+        "energie": {f"{l['produit']}_{l['flux']}": {"annee": l["annee"], "valeur": l["valeur"],
+                                                  "unite": l["unite"]} for l in energie},
+        "wikipedia": {l.pop("donnee"): l for l in wikipedia},
+        "lignes_collectees": {**lignes, "total": sum(lignes.values())},
         "derniere_collecte": derniere.isoformat() if derniere else None,
-    }, nombre_de_sources=5)
+    }, nombre_de_sources=8)
 
 
 @app.get("/api/collecte/journal")
