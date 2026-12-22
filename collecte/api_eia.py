@@ -1,54 +1,47 @@
 """
-API REST : production annuelle de pétrole brut par pays, API v2 de l'EIA
-(agence américaine d'information sur l'énergie). Une clé gratuite est obligatoire.
+API REST : production, consommation et exportations de pétrole et de gaz de l'Algérie,
+API v2 de l'EIA (agence américaine d'information sur l'énergie). Clé gratuite obligatoire.
 """
 
 import json
 import time
 from datetime import datetime
 
-import requests
-
 import config
 import db
 
-LIGNES_PAR_PAGE = 5000   # maximum accepté par l'API
+PETROLE, GAZ = "milliers de barils par jour", "milliards de m3"
+
+# Produit, flux, code du produit, code de l'activité et unité demandés à l'EIA, unité en base.
+# Pour la production de pétrole, nous prenons tous les liquides (53) et pas le brut seul (57) :
+# la série du brut oublie les condensats en 1984 et de 1992 à 2002, d'où de fausses chutes.
+SERIES = [
+    ("petrole", "production", "53", "1", "TBPD", PETROLE),
+    ("petrole", "consommation", "5", "2", "TBPD", PETROLE),
+    ("gaz", "production", "26", "1", "BCM", GAZ),
+    ("gaz", "consommation", "26", "2", "BCM", GAZ),
+    ("gaz", "exportations", "26", "4", "BCM", GAZ),
+]
 
 
-def telecharger_production(pays):
-    """Télécharge toutes les pages de la production annuelle pour la liste de pays."""
-    observations = []
-    total = 1
-    while len(observations) < total:
-        reponse = config.telecharger(
-            config.URL_EIA,
-            params={
-                "frequency": "annual",
-                "data[0]": "value",
-                "facets[productId][]": "57",      # pétrole brut et condensats
-                "facets[activityId][]": "1",      # production
-                "facets[unit][]": "TBPD",         # milliers de barils par jour
-                "facets[countryRegionId][]": sorted(pays),
-                "sort[0][column]": "period",
-                "sort[0][direction]": "asc",
-                "sort[1][column]": "countryRegionId",
-                "sort[1][direction]": "asc",
-                "offset": len(observations),
-                "length": LIGNES_PAR_PAGE,
-            },
-            # La clé passe dans un en-tête et pas dans l'adresse : elle ne peut donc pas
-            # apparaître dans un message d'erreur ni dans le journal.
-            # Le pare-feu de l'EIA refuse notre User-Agent personnalisé (erreur 403) : nous
-            # gardons donc ici celui de la bibliothèque, "python-requests/version".
-            en_tetes={"X-Api-Key": config.EIA_API_KEY,
-                      "User-Agent": requests.utils.default_user_agent()},
-        ).json()["response"]
-        total = int(reponse["total"])
-        if not reponse["data"]:
-            raise RuntimeError(f"{len(observations)} lignes reçues sur {total}")
-        observations += reponse["data"]
-        time.sleep(config.PAUSE)
-    return observations
+def telecharger_serie(code_produit, code_activite, unite):
+    """Télécharge une série annuelle. Elle a moins de 100 lignes, donc une seule page."""
+    return config.telecharger(
+        config.URL_EIA,
+        params={
+            "frequency": "annual",
+            "data[0]": "value",
+            "facets[countryRegionId][]": config.CODE_ISO3,
+            "facets[productId][]": code_produit,
+            "facets[activityId][]": code_activite,
+            "facets[unit][]": unite,
+            "sort[0][column]": "period",
+            "sort[0][direction]": "asc",
+        },
+        # La clé passe dans un en-tête et pas dans l'adresse : elle ne peut donc pas
+        # apparaître dans un message d'erreur ni dans le journal.
+        en_tetes={"X-Api-Key": config.EIA_API_KEY, "User-Agent": config.USER_AGENT_STANDARD},
+    ).json()["response"]["data"]
 
 
 def collecter(conn):
@@ -56,39 +49,38 @@ def collecter(conn):
         raise RuntimeError("EIA_API_KEY est vide dans .env"
                            " (clé gratuite : https://www.eia.gov/opendata/register.php)")
 
-    # 1. Télécharger
-    pays = db.codes_pays(conn)
-    observations = telecharger_production(pays)
-    config.garder_brut("eia_production.json", json.dumps(observations).encode("utf-8"))
-
-    # 2. Nettoyer : convertir les milliers de barils par jour en barils par jour
     maintenant = datetime.now()
-    lignes = []
-    sans_valeur = 0
-    for obs in observations:
-        try:
-            milliers = float(obs["value"])
-        except (TypeError, ValueError):   # valeur absente, ou un code comme "NA"
-            sans_valeur += 1
-            continue
-        lignes.append((obs["countryRegionId"], int(obs["period"]), round(milliers * 1000),
-                       "EIA (API v2)", maintenant))
-    if not lignes:
-        raise RuntimeError("aucune production reçue")
+    lignes, brut = [], []
+    for produit, flux, code_produit, code_activite, unite_eia, unite in SERIES:
+        # 1. Télécharger
+        observations = telecharger_serie(code_produit, code_activite, unite_eia)
+        brut += observations
+
+        # 2. Nettoyer : on ignore les années sans valeur (vide, ou un code comme "NA")
+        serie = []
+        for obs in observations:
+            try:
+                valeur = float(obs["value"])
+            except (TypeError, ValueError):
+                continue
+            serie.append((int(obs["period"]), produit, flux, valeur, unite, "EIA (API v2)", maintenant))
+        if not serie:
+            raise RuntimeError(f"{produit}, {flux} : aucune valeur reçue")
+        print(f"  {produit}, {flux} : {len(serie)} valeurs, {serie[0][0]}-{serie[-1][0]}")
+        lignes += serie
+        time.sleep(config.PAUSE)
+    config.garder_brut("eia_energie.json", json.dumps(brut).encode("utf-8"))
 
     # 3. Enregistrer
     with conn.cursor() as curseur:
         curseur.executemany(
-            "INSERT INTO production (code_iso3, annee, barils_jour, source, date_collecte)"
-            " VALUES (%s, %s, %s, %s, %s)"
-            " ON DUPLICATE KEY UPDATE barils_jour = VALUES(barils_jour),"
-            " date_collecte = VALUES(date_collecte)",
+            "INSERT INTO energie (annee, produit, flux, valeur, unite, source, date_collecte)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s)"
+            " ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), unite = VALUES(unite),"
+            " source = VALUES(source), date_collecte = VALUES(date_collecte)",
             lignes)
 
-    annees = [ligne[1] for ligne in lignes]
-    nb_pays = len({ligne[0] for ligne in lignes})
-    return len(lignes), (f"{nb_pays} pays, {min(annees)}-{max(annees)},"
-                         f" {sans_valeur} lignes sans valeur ignorées")
+    return len(lignes), f"{len(SERIES)} séries de pétrole et de gaz"
 
 
 if __name__ == "__main__":

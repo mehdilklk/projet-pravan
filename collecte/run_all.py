@@ -9,15 +9,21 @@ import sys
 
 import api_banque_mondiale
 import api_eia
+import api_fmi
+import api_onu
 import csv_brent
 import csv_idh
+import csv_prix_petrole
 import db
 import scraping_wikipedia
 
 SCRIPTS = [
     ("api_banque_mondiale", api_banque_mondiale.collecter),
+    ("api_fmi", api_fmi.collecter),
+    ("api_onu", api_onu.collecter),
     ("api_eia", api_eia.collecter),
     ("csv_brent", csv_brent.collecter),
+    ("csv_prix_petrole", csv_prix_petrole.collecter),
     ("csv_idh", csv_idh.collecter),
     ("scraping_wikipedia", scraping_wikipedia.collecter),
 ]

@@ -1,5 +1,5 @@
 """
-Accès à MySQL : connexion, liste des pays et journal des collectes.
+Accès à MySQL : connexion, enregistrement des mesures annuelles et journal des collectes.
 """
 
 import os
@@ -19,16 +19,34 @@ def connexion():
         port=int(os.getenv("MYSQL_PORT", "3306")),
         user=os.getenv("MYSQL_USER"),
         password=os.getenv("MYSQL_PASSWORD"),
-        database=os.getenv("MYSQL_DB", "observatoire_petrole"),
+        database=os.getenv("MYSQL_DB", "observatoire_algerie"),
         charset="utf8mb4",
     )
 
 
-def codes_pays(conn):
-    """Renvoie l'ensemble des codes ISO3 des 54 pays, lus dans la table pays."""
+def enregistrer_mesures(conn, code, valeurs, source, remplacer=True):
+    """
+    Enregistre une série annuelle {année: valeur} dans la table mesure et renvoie le
+    nombre de lignes ajoutées ou mises à jour. Avec remplacer=False, une année déjà
+    présente est gardée telle quelle (id = id ne change rien).
+    """
+    if not valeurs:
+        raise RuntimeError(f"{code} : aucune valeur reçue")
+    if remplacer:
+        si_existe = ("valeur = VALUES(valeur), source = VALUES(source),"
+                     " date_collecte = VALUES(date_collecte)")
+    else:
+        si_existe = "id = id"
+
+    maintenant = datetime.now()
+    lignes = [(code, annee, valeur, source, maintenant) for annee, valeur in valeurs.items()]
     with conn.cursor() as curseur:
-        curseur.execute("SELECT code_iso3 FROM pays")
-        return {ligne[0] for ligne in curseur.fetchall()}
+        nb = curseur.executemany(
+            "INSERT INTO mesure (code_indicateur, annee, valeur, source, date_collecte)"
+            " VALUES (%s, %s, %s, %s, %s) ON DUPLICATE KEY UPDATE " + si_existe, lignes)
+    print(f"  {code} : {len(valeurs)} valeurs, {min(valeurs)}-{max(valeurs)}")
+    # MySQL compte 2 pour une ligne remplacée : on compte donc les lignes nous-mêmes.
+    return len(lignes) if remplacer else nb
 
 
 def lancer(nom_script, collecter):
