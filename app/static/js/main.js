@@ -256,7 +256,7 @@ async function remplirAccueil() {
       + ` du PIB à son sommet de ${h2.sommet_industrie.annee}, ${nombre(h2.series.industrie.at(-1).valeur, 1)} % en ${h2.series.industrie.at(-1).annee}.`,
       "Industrie dans le PIB", enXY(h2.series.industrie), (v) => nombre(v, 1) + " %"],
     ["h3", h3, `Le PIB par habitant est resté ${h3.chocs[0].recul.annees} ans sous son niveau d'avant 1986 et`
-      + ` ${h3.chocs[2].recul.annees} ans sous celui d'avant 2020. Il n'a pas reculé après 2014.`,
+      + ` ${h3.chocs[2].recul.annees} ans sous celui d'avant 2020. Après 2014, il n'est pas passé dessous.`,
       "PIB par habitant", enXY(h3.series.pib_par_habitant.filter((p) => p.annee >= 1980)), (v) => nombre(v) + " $"],
     ["h4", h4, `La production a perdu ${nombre((1 - h4.petrole.serie.at(-1).production / h4.sommet_production.valeur) * 100)} %`
       + ` depuis ${h4.sommet_production.annee}, et la consommation du pays monte toujours.`,
@@ -640,11 +640,13 @@ async function remplirH3() {
 
   trouver("h3-preuve").replaceChildren(creerBarres("Temps passé par le PIB par habitant sous son niveau d'avant le choc",
     h3.chocs.map((c) => ({ nom: `Choc de ${c.annee}`, morceaux: [{ valeur: c.recul.annees, couleur: "var(--choc)",
-      texte: c.recul.annees === 0 ? "aucun recul" : `${c.recul.annees} ans` }] })), 20));
+      texte: c.recul.annees === 0 ? "0 an" : `${c.recul.annees} ans` }] })), 20));
 
   const enMilliards = (annee) => nombre(reserves.find((p) => p.annee === annee).valeur / 1e9);
+  const pibEn = (annee) => h3.series.pib_par_habitant.find((p) => p.annee === annee).valeur;
   ecrireTexte("h3-retenir", `Le choc de 1986 a été le plus dur : il a fallu attendre ${h3.chocs[0].recul.retour} pour que le PIB par habitant retrouve son niveau`
-    + " de 1983-1985. En 2014, le prix s'est effondré aussi, mais le PIB par habitant a continué à monter pendant deux ans. Une explication possible, que nos données"
+    + " de 1983-1985. En 2014, le prix s'est effondré aussi, mais le PIB par habitant a continué à monter pendant deux ans, avant de perdre"
+    + ` ${nombre((1 - pibEn(2019) / pibEn(2016)) * 100)} % entre 2016 et 2019. Cette différence avec 1986 a une explication possible, que nos données`
     + ` ne prouvent pas : le pays avait ${enMilliards(2013)} milliards de dollars de réserves de change en 2013, contre ${enMilliards(1985)} en 1985.`);
 
   const pib = enXY(h3.series.pib_par_habitant);

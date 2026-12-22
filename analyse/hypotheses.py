@@ -368,7 +368,7 @@ def calcul_h3(conn):
     def phrase_recul(c):
         r = c["recul"]
         if r["annees"] == 0:
-            return f"pas de recul après {c['annee']}"
+            return f"0 an après {c['annee']}"
         ans = f"{r['annees']} an{'s' if r['annees'] > 1 else ''} après {c['annee']}"
         return ans if r["retour"] else ans + f", toujours pas revenu en {FIN}"
 
