@@ -3,42 +3,63 @@
  * Toutes les données viennent de l'API (api.js), tous les graphiques de graphiques_svg.js.
  */
 
-const CALCULS = "calculs du projet";
-const SOURCE_CALCULS = CALCULS + ", données Banque mondiale, EIA et PNUD";
-
-// Nom affiché et couleur de chaque groupe de pays (couleurs définies dans style.css)
-const GROUPES = {
-  historique: { nom: "Producteurs historiques", couleur: "var(--historiques)" },
-  nouveau: { nom: "Nouveaux producteurs", couleur: "var(--nouveaux)" },
-  non_producteur: { nom: "Non-producteurs", couleur: "var(--non-producteurs)" },
-};
-
 const trouver = (id) => document.getElementById(id);
 
-// Dates clés, marquées sur les graphiques par année. mois : position sur la courbe mensuelle du Brent.
-const EVENEMENTS = [
-  { x: 2008, mois: 2008 + 8 / 12, nom: "Crise financière", court: "Crise" },
-  { x: 2014, mois: 2014 + 6 / 12, nom: "Chute du Brent", court: "Chute" },
-  { x: 2020, mois: 2020 + 2 / 12, nom: "Covid-19", court: "Covid" },
-];
+// Une couleur désigne toujours la même chose (définies dans style.css)
+const PRIX = "var(--or)";          // le prix du pétrole
+const ALGERIE = "var(--vert)";     // l'indicateur algérien étudié
+const PETROLE = "var(--brut)";     // le pétrole lui-même : production, exportations
+const SECOND = "var(--violet)";    // un deuxième indicateur
 
-// Écrit une phrase, avec la typographie française
+// Codes des indicateurs dans la base
+const CODE = {
+  prix: "PRIX_PETROLE", croissance: "NY.GDP.MKTP.KD.ZG", reserves: "FI.RES.XGLD.CD",
+  solde: "SOLDE_COURANT_FMI", dinar: "PA.NUS.FCRF", agriculture: "NV.AGR.TOTL.ZS", population: "SP.POP.TOTL",
+};
+const SOURCE_PRIX = "Energy Institute, par Our World in Data";
+const SOURCES = {
+  [CODE.croissance]: "Banque mondiale", [CODE.reserves]: "Banque mondiale",
+  [CODE.solde]: "FMI", [CODE.dinar]: "Banque mondiale",
+};
+
+// Les grands nombres sont affichés en milliards ou en millions
+const AFFICHAGE = {
+  "FI.RES.XGLD.CD": { diviseur: 1e9, unite: "milliards de dollars", decimales: 1 },
+  "SP.POP.TOTL": { diviseur: 1e6, unite: "millions d'habitants", decimales: 1 },
+  "NY.GDP.PCAP.KD": { decimales: 0 },
+  "IDH": { decimales: 3 },
+};
+
+// Noms courts des événements, pour les écrire au-dessus des courbes
+const NOMS_COURTS = {
+  1969: "OPEP", 1971: "Nationalisation", 1973: "1er choc", 1979: "2e choc", 1986: "Contre-choc",
+  1994: "Dévaluation", 2008: "Record", 2014: "Chute du prix", 2020: "Covid-19", 2022: "Ukraine",
+};
+
+const majuscule = (texte) => texte[0].toUpperCase() + texte.slice(1);
 const ecrireTexte = (id, texte) => { trouver(id).textContent = typographie(texte); };
 
-// Même chose, avec les passages entre ** en gras
+// Un texte dont les passages entre ** sont en gras
 const ecrireAvecGras = (id, texte) => trouver(id).replaceChildren(
   ...texte.split("**").map((morceau, i) => (i % 2 ? creer("strong", {}, morceau) : typographie(morceau))));
 
-// Volumes : l'API donne des barils par jour, toute l'application affiche des milliers
-const UNITE = "milliers de barils par jour";
-const SEUIL_PRODUCTEUR = 10000;   // barils par jour, la règle de l'onglet Données et méthode
-const milliers = (barils) => nombre(barils / 1000);
-const milliersSigne = (barils) => nombreSigne(barils / 1000);
-
-// Résultats de tests : "p = 0,054", puis "0,38 (p = 0,054)"
+// Résultats de tests : "p = 0,054", puis "+0,38 (p = 0,054)"
 const ecrireP = (p) => (p < 0.001 ? "p < 0,001" : "p = " + nombre(p, 3));
-const ecrireTest = (c) => `${nombre(c.spearman, 2)} (${ecrireP(c.p_spearman)})`;
-const ecrireSignification = (p) => `${ecrireP(p)}, lien ${p < 0.05 ? "" : "non "}significatif au seuil de 5 %`;
+const ecrireTest = (c) => `${nombreSigne(c.spearman, 2)} (${ecrireP(c.p_spearman)})`;
+
+// {annee, valeur} -> {x, y}, la forme attendue par les graphiques
+const enXY = (points, champ = "valeur") => points.map((p) => ({ x: p.annee, y: p[champ] }));
+
+// "January 2026" (Wikipédia en anglais) -> "janvier 2026"
+const MOIS = { January: "janvier", February: "février", March: "mars", April: "avril", May: "mai", June: "juin", July: "juillet",
+  August: "août", September: "septembre", October: "octobre", November: "novembre", December: "décembre" };
+const enFrancais = (periode) => periode.replace(/^[A-Z][a-z]+/, (mois) => MOIS[mois] || mois);
+
+// Les événements de la base, prêts pour les graphiques
+async function lireEvenements() {
+  return (await lireApi("/api/evenements")).data.map((e) =>
+    ({ x: e.annee, nom: e.titre, court: NOMS_COURTS[e.annee], choc: e.choc, description: e.description }));
+}
 
 
 // --- Navigation ------------------------------------------------------------------
@@ -53,6 +74,7 @@ const ONGLETS = {
   h1: remplirH1,
   h2: remplirH2,
   h3: remplirH3,
+  h4: remplirH4,
   donnees: remplirDonnees,
 };
 const ongletsRemplis = new Set();
@@ -105,7 +127,7 @@ async function afficherOnglet(deplacerFocus) {
   etat.replaceChildren();
   section.hidden = false;
   const titre = section.querySelector("h1");
-  document.title = (nom === "accueil" ? "" : titre.textContent.replace("\u2060", "") + " | ") + "Observatoire du pétrole en Afrique";
+  document.title = (nom === "accueil" ? "" : titre.textContent.replaceAll("\u2060", "") + " | ") + "Observatoire du pétrole en Algérie";
   if (deplacerFocus) {
     titre.tabIndex = -1;   // pour que les lecteurs d'écran annoncent la nouvelle page
     titre.focus({ preventScroll: true });
@@ -119,50 +141,18 @@ window.addEventListener("hashchange", () => {
 });
 
 
-// --- Éléments communs aux pages d'hypothèses ------------------------------------------
+// --- Éléments communs à plusieurs pages ------------------------------------------
 
 // Le mot du verdict, avec un rond plein, à moitié plein ou vide
 function creerVerdict(verdict) {
-  const symbole = { "confirmée": "plein", "nuancée": "moitie" }[verdict] || "vide";   // et sa teinte, dans style.css
-  return creer("span", { class: "verdict " + symbole }, verdict[0].toUpperCase() + verdict.slice(1));
+  const symbole = { "confirmée": "plein", "nuancée": "moitie" }[verdict] || "vide";
+  return creer("span", { class: "verdict " + symbole }, majuscule(verdict));
 }
 
-function afficherVerdict(id, verdict, conclusion) {
-  trouver(id).replaceChildren(creerVerdict(verdict), creer("p", { class: "chapeau" }, conclusion));
-}
-
-// Deux chiffres face à face : [{couleur, chiffre, qui, detail}]
-function afficherDuel(id, elements) {
-  trouver(id).replaceChildren(...elements.map((e) => {
-    const bloc = creer("div", {},
-      creer("p", { class: "chiffre" }, e.chiffre), creer("p", { class: "qui" }, e.qui),
-      creer("p", { class: "detail" }, e.detail));
-    bloc.style.setProperty("--couleur", e.couleur);
-    return bloc;
-  }));
-}
-
-// Une phrase par onglet : combien de pays, et pourquoi ce nombre
-function afficherPerimetre(onglet, phrase) {
-  trouver(onglet + "-perimetre").replaceChildren(creer("strong", {}, "Pays étudiés :"), " " + typographie(phrase));
-}
-
-// ["Tchad", "Ghana", "Niger"] -> "Tchad, Ghana et Niger"
-function enumerer(noms) {
-  return noms.length < 2 ? noms.join("") : noms.slice(0, -1).join(", ") + " et " + noms[noms.length - 1];
-}
-
-// Première année au-dessus du seuil : "Tchad (2003), Ghana (2011), Niger (2012) et Sénégal (2024)"
-async function lireEntrees(pays) {
-  const codes = pays.filter((p) => p.statut_producteur === "nouveau").map((p) => p.code_iso3);
-  const entrees = (await lireApi(`/api/production?pays=${codes}`)).data
-    .map((s) => ({ nom: s.nom, annee: s.points.find((p) => p.valeur >= SEUIL_PRODUCTEUR).annee }));
-  entrees.sort((a, b) => a.annee - b.annee);
-  return enumerer(entrees.map((e) => `${e.nom} (${e.annee})`));
-}
-
-function afficherListe(id, phrases) {
-  trouver(id).replaceChildren(...phrases.map((phrase) => creer("li", {}, phrase)));
+function afficherVerdict(nom, resultat) {
+  trouver(nom + "-verdict").replaceChildren(creerVerdict(resultat.verdict),
+    creer("p", { class: "chapeau" }, resultat.conclusion));
+  trouver(nom + "-limites").replaceChildren(...resultat.limites.map((l) => creer("li", {}, l)));
 }
 
 function afficherTableau(id, colonnes, lignes) {
@@ -171,711 +161,616 @@ function afficherTableau(id, colonnes, lignes) {
   trouver(id).replaceChildren(tableau);
 }
 
+// Vide une zone, puis y dessine un graphique
+function dessinerDans(id, fonction, options) {
+  trouver(id).replaceChildren();
+  return fonction(trouver(id), options);
+}
+
+/*
+ * Barres horizontales découpées en morceaux, pour la preuve en tête d'une hypothèse.
+ * lignes : [{nom, morceaux: [{valeur, couleur, texte}]}], max : valeur d'une barre pleine
+ */
+function creerBarres(titre, lignes, max) {
+  return creer("figure", { class: "barres" }, creer("figcaption", {}, titre), ...lignes.map((ligne) => {
+    const barre = creer("div", { class: "barre-parts" }, ...ligne.morceaux.map((m) => {
+      const aCote = ligne.morceaux.length === 1 && m.valeur / max < 0.2;   // trop étroit pour son texte
+      const morceau = creer("span", {}, aCote ? creer("em", {}, m.texte) : m.texte);
+      morceau.style.width = `${m.valeur / max * 100}%`;
+      morceau.style.background = m.couleur;
+      return morceau;
+    }));
+    return creer("div", { class: "ligne-parts" }, creer("p", {}, ligne.nom), barre);
+  }));
+}
+
+// Boutons radio côte à côte : [{valeur, nom, note}]. auChoix(valeur) est appelé au départ et à chaque clic.
+function creerOnglets(id, choix, auChoix) {
+  const groupe = trouver(id);
+  choix.forEach((c, i) => {
+    const bouton = creer("input", { type: "radio", name: id, value: c.valeur });
+    bouton.checked = i === 0;
+    bouton.addEventListener("change", () => auChoix(c.valeur));
+    groupe.append(creer("label", {}, bouton, creer("span", {}, c.nom, ...(c.note ? [creer("small", {}, c.note)] : []))));
+  });
+  auChoix(choix[0].valeur);
+}
+
+// 100 barils dessinés en SVG, dont nb en noir : un dollar d'exportation par baril
+function creerBarils(nb) {
+  const [colonnes, l, h] = [20, 26, 34];
+  const figure = creer("figure", { class: "barils" });
+  const svg = tracer(figure, "svg", { viewBox: `0 0 ${colonnes * l} ${100 / colonnes * h}`, role: "img",
+    "aria-label": `${nb} barils noirs sur 100` });
+  for (let i = 0; i < 100; i++) {
+    const baril = tracer(svg, "g", { class: i < nb ? "baril" : "baril autre",
+      transform: `translate(${(i % colonnes) * l + 3} ${Math.floor(i / colonnes) * h + 4})` });
+    tracer(baril, "rect", { width: 20, height: 26, rx: 3 });
+    for (const y of [8.5, 17.5]) {   // les deux cerclages
+      tracer(baril, "line", { x1: 0, x2: 20, y1: y, y2: y });
+    }
+  }
+  return figure;
+}
+
 
 // --- Accueil ---------------------------------------------------------------------------
 
 async function remplirAccueil() {
-  const [h1, h2, h3, stats, pays] = (await Promise.all([
-    lireApi("/api/hypotheses/h1"), lireApi("/api/hypotheses/h2"), lireApi("/api/hypotheses/h3"),
-    lireApi("/api/stats"), lireApi("/api/pays"),
+  const [h1, h2, h3, h4, stats, series] = (await Promise.all([
+    ...["h1", "h2", "h3", "h4"].map((h) => lireApi("/api/hypotheses/" + h)), lireApi("/api/stats"),
+    lireApi(`/api/series?indicateurs=${[CODE.prix, CODE.solde, CODE.reserves, CODE.croissance, CODE.dinar]}&debut=1970`),
   ])).map((reponse) => reponse.data);
+  const evenements = await lireEvenements();
+  const points = Object.fromEntries(series.map((s) => [s.code, enXY(s.points)]));
+  const carburants = h2.derniere_valeur;
 
-  const statut = Object.fromEntries(pays.map((p) => [p.code_iso3, p.statut_producteur]));
-  const codes = Object.keys(statut).filter((code) => statut[code] !== "non_producteur");
-  const production = (await lireApi(`/api/production?pays=${codes}&debut=2000`)).data;
+  ecrireAvecGras("accueil-reponse", "**Pour ses comptes avec l'étranger, oui.** Le solde courant et les réserves de change"
+    + ` suivent le baril, et ${nombre(carburants.carburants)} % des exportations sont des carburants. **Pour sa croissance,`
+    + " nos données ne le montrent pas.** Pour le niveau de vie, tout dépend du choc.");
 
-  // Le ton suit les trois verdicts, calculés par l'API
-  ecrireAvecGras("accueil-reponse", "**Nos données ne permettent pas de l'affirmer.**"
-    + " La croissance des producteurs **n'est pas liée de façon significative au prix du Brent**"
-    + ` (H1 ${h1.verdict}). Une forte rente **ne va pas avec un développement humain plus élevé**, mais pas non plus`
-    + ` avec un niveau nettement plus bas que prévu (H2 ${h2.verdict}). Les producteurs historiques`
-    + ` **perdent des parts face aux nouveaux**, qui ne remplacent que ${nombre(h3.depuis_le_sommet.compensation)} %`
-    + ` des volumes perdus depuis 2008-2010 (H3 ${h3.verdict}).`);
-  afficherPerimetre("accueil", `sur les ${pays.length} pays d'Afrique, ${codes.length} sont des producteurs, car ils`
-    + " extraient au moins 10 milliers de barils par jour en 2025.");
-
-  // Une couche par grand producteur, les autres historiques, puis les nouveaux.
-  // Une année absente compte comme une production nulle (docs/qualite_donnees.md, partie 6).
-  const annees = h3.series.map((s) => s.annee);
-  const somme = (series) => annees.map((annee) => series.reduce(
-    (total, s) => total + (s.points.find((p) => p.annee === annee)?.valeur ?? 0), 0) / 1000);
-  const grands = ["NGA", "DZA", "LBY", "AGO", "EGY"];
-  const autresAnciens = production.filter((s) => statut[s.code_iso3] === "historique" && !grands.includes(s.code_iso3));
-  const nouveaux = production.filter((s) => statut[s.code_iso3] === "nouveau");
-  const couches = [
-    ...grands.map((code) => production.find((s) => s.code_iso3 === code))
-      .map((s, i) => ({ nom: s.nom, couleur: `var(--strate-${i + 1})`, valeurs: somme([s]) })),
-    { nom: "Autres historiques", couleur: "var(--strate-6)", valeurs: somme(autresAnciens) },
-    { nom: "Nouveaux", couleur: "var(--nouveaux)", valeurs: somme(nouveaux) },
-  ];
-
-  trouver("accueil-graphique").replaceChildren();
-  stackedArea(trouver("accueil-graphique"), {
-    titre: "La production africaine de pétrole brut, pays par pays",
-    sousTitre: `En ${UNITE}. En bleu, les ${codes.length - nouveaux.length} historiques. En orange, les`
-      + ` ${nouveaux.length} nouveaux : ${enumerer(nouveaux.map((s) => s.nom))}.`,
-    description: "Aires empilées de 2000 à 2025, une couche par grand producteur.",
-    source: `EIA, ${codes.length} pays producteurs`, annees, couches, hauteur: 400,
-    evenements: EVENEMENTS,
-    tableau: {
-      colonnes: ["Année", ...couches.map((c) => c.nom)],
-      lignes: annees.map((annee, i) => [annee, ...couches.map((c) => nombre(c.valeurs[i]))]),
-    },
+  // La nappe de pétrole et ses quatre cadrans. "suit" vient du test de H1, calculé par l'API.
+  const suit = Object.fromEntries(h1.indicateurs.map((i) => [i.code, i.suit_le_baril]));
+  const cadran = (code, nom, ecrire, diviseur = 1) => ({
+    nom, suit: suit[code], points: points[code].map((p) => ({ x: p.x, y: p.y / diviseur })), ecrire });
+  const unite = (texte) => creer("small", {}, " " + texte);
+  creerNappe({
+    prix: Object.fromEntries(points[CODE.prix].map((p) => [p.x, p.y])),
+    evenements,
+    cadrans: [
+      cadran(CODE.solde, "Solde courant", (v) => [nombreSigne(v, 1), unite("% du PIB")]),
+      cadran(CODE.reserves, "Réserves de change", (v) => [nombre(v, v < 10 ? 1 : 0), unite("milliards de dollars")], 1e9),
+      cadran(CODE.croissance, "Croissance du PIB", (v) => [nombreSigne(v, 1), unite("%")]),
+      cadran(CODE.dinar, "Un dollar vaut", (v) => [nombre(v, v < 10 ? 1 : 0), unite("dinars")]),
+    ],
   });
 
-  // Les trois hypothèses, en une ligne chacune
-  const correlation = h1.resultats[h1.decalage_retenu];
-  const ecarts = h2.a_revenu_egal.forte_rente;
-  const part = h3.comparaison.groupes.historique;
-  const derniere = h3.series[h3.series.length - 1];
+  // Les quatre hypothèses : la question, la réponse et la courbe qui la résume
+  const bout = (p, ecrire) => ({ annee: p.x, texte: ecrire(p.y) });
+  const parts = enXY(h4.petrole.serie, "part_exportable");
   const lignes = [
-    ["h1", h1, `Corrélation avec le Brent : ${nombre(correlation.producteurs.spearman, 2)} pour les producteurs,`
-      + ` ${nombre(correlation.non_producteurs.spearman, 2)} pour les non-producteurs.`],
-    ["h2", h2, `À revenu égal, ${ecarts.nb_sous_l_attendu} pays à forte rente sur ${ecarts.n}`
-      + " ont un développement humain inférieur à la valeur attendue."],
-    ["h3", h3, `La part des historiques passe de ${nombre(part.part_avant, 1)} % en 2000-2002`
-      + ` à ${nombre(part.part_apres, 1)} % en moyenne sur 2023-2025, et à ${nombre(derniere.parts.historique, 1)} %`
-      + ` pour la seule année ${derniere.annee}.`],
+    ["h1", h1, `${h1.nb_indicateurs_qui_suivent} indicateurs sur 4 suivent le baril : les réserves de change et le solde courant.`
+      + " Pas de lien démontré avec la croissance ni avec le dinar.",
+      "Solde courant", points[CODE.solde], (v) => nombreSigne(v, 1) + " %"],
+    ["h2", h2, `Les carburants dominent toujours les exportations, et l'industrie recule : ${nombre(h2.sommet_industrie.valeur, 1)} %`
+      + ` du PIB à son sommet de ${h2.sommet_industrie.annee}, ${nombre(h2.series.industrie.at(-1).valeur, 1)} % en ${h2.series.industrie.at(-1).annee}.`,
+      "Industrie dans le PIB", enXY(h2.series.industrie), (v) => nombre(v, 1) + " %"],
+    ["h3", h3, `Le PIB par habitant est resté ${h3.chocs[0].recul.annees} ans sous son niveau d'avant 1986 et`
+      + ` ${h3.chocs[2].recul.annees} ans sous celui d'avant 2020. Il n'a pas reculé après 2014.`,
+      "PIB par habitant", enXY(h3.series.pib_par_habitant.filter((p) => p.annee >= 1980)), (v) => nombre(v) + " $"],
+    ["h4", h4, `La production a perdu ${nombre((1 - h4.petrole.serie.at(-1).production / h4.sommet_production.valeur) * 100)} %`
+      + ` depuis ${h4.sommet_production.annee}, et la consommation du pays monte toujours.`,
+      "Part du pétrole qui reste à vendre", parts, (v) => nombre(v) + " %"],
   ];
-  trouver("accueil-hypotheses").replaceChildren(...lignes.map(([nom, h, resume]) =>
-    creer("li", {}, creerVerdict(h.verdict), creer("h3", {}, h.question), creer("p", {}, resume),
-      creer("a", { href: "#" + nom, "aria-label": "Voir l'analyse : " + h.question }, "Voir l'analyse",
-        creer("span", { class: "fleche" }, "→")))));
+  trouver("accueil-hypotheses").replaceChildren(...lignes.map(([nom, h, resume, titre, serie, ecrire]) => {
+    const mini = creer("div", { class: "apercu" }, creer("p", {}, titre));
+    miniCourbe(mini, { points: serie, couleur: ALGERIE, largeur: 300, hauteur: 60, zero: nom === "h1" });
+    const [debut, fin] = [bout(serie[0], ecrire), bout(serie.at(-1), ecrire)];
+    mini.append(creer("p", { class: "bouts" }, creer("span", {}, `${debut.annee} : ${debut.texte}`), creer("span", {}, `${fin.annee} : ${fin.texte}`)));
+    return creer("li", {}, creerVerdict(h.verdict),
+      creer("div", {}, creer("h3", {}, creer("a", { href: "#" + nom }, h.question)), creer("p", {}, resume)), mini);
+  }));
 
+  // Ce que pèse le pétrole
+  const barils = creerBarils(Math.round(carburants.carburants));
+  barils.append(creer("figcaption", {}, `Sur 100 dollars exportés en ${carburants.annee}, `,
+    creer("strong", {}, `${nombre(carburants.carburants)} viennent des carburants`), "."));
+  trouver("accueil-barils").replaceChildren(barils);
+  const { indicateurs, energie, wikipedia } = stats;
+  const [rentePetrole, renteGaz] = [indicateurs["NY.GDP.PETR.RT.ZS"], indicateurs["NY.GDP.NGAS.RT.ZS"]];
+  const chiffres = [
+    [`${nombre(rentePetrole.valeur + renteGaz.valeur, 1)} %`, `du PIB : la rente du pétrole (${nombre(rentePetrole.valeur, 1)} %) et du gaz`
+      + ` (${nombre(renteGaz.valeur, 1)} %) en ${rentePetrole.annee}, dernière année connue`],
+    [nombre(energie.petrole_production.valeur), `milliers de barils produits par jour en ${energie.petrole_production.annee},`
+      + ` dont ${nombre(energie.petrole_consommation.valeur)} consommés sur place`],
+    [nombre(energie.gaz_production.valeur), `milliards de m³ de gaz produits en ${energie.gaz_production.annee},`
+      + ` dont ${nombre(energie.gaz_exportations.valeur)} exportés`],
+    [nombre(wikipedia.gisement_hassi_messaoud.valeur), "milliers de barils par jour à Hassi Messaoud, et"
+      + ` ${nombre(wikipedia.gisement_hassi_rmel.valeur)} à Hassi R'Mel, d'après Wikipédia`],
+  ];
+  trouver("accueil-chiffres").replaceChildren(...chiffres.map(([valeur, texte]) =>
+    creer("div", {}, creer("dt", {}, valeur), creer("dd", {}, texte))));
+
+  // Rangs mondiaux : un trait par pays, celui de l'Algérie en vert
+  const rangs = [["production_petrole", "Production de pétrole"], ["reserves_petrole", "Réserves de pétrole"],
+    ["production_gaz", "Production de gaz"], ["reserves_gaz", "Réserves de gaz"]];
+  trouver("accueil-rangs").replaceChildren(...rangs.map(([cle, nom]) => {
+    const { rang, nb_pays, periode } = wikipedia[cle];
+    const bloc = creer("div", {}, creer("p", { class: "rang" }, String(rang), creer("sup", {}, "e")),
+      creer("p", { class: "quoi" }, creer("strong", {}, nom), ` sur ${nb_pays} pays` + (periode ? `, ${enFrancais(periode)}` : "")));
+    const svg = tracer(bloc, "svg", { viewBox: `0 0 ${nb_pays * 5} 34`, preserveAspectRatio: "none", "aria-hidden": "true" });
+    for (let i = 1; i <= nb_pays; i++) {
+      tracer(svg, "rect", { class: i === rang ? "ici" : "", x: (i - 1) * 5 + 1, y: i === rang ? 0 : 12, width: i === rang ? 4 : 2, height: i === rang ? 34 : 22 });
+    }
+    return bloc;
+  }));
+  ecrireTexte("accueil-source-rangs", "Source : classements de Wikipédia, rang calculé par nos scripts.");
   trouver("accueil-donnees").replaceChildren(
-    `Ces résultats reposent sur ${nombre(stats.lignes_collectees.total)} données, collectées par nos scripts`
-    + " auprès de cinq sources. ", creer("a", { href: "#donnees" }, "Voir les données et la méthode"));
+    typographie(`Ces résultats reposent sur ${nombre(stats.lignes_collectees.total)} données, collectées par nos scripts auprès de huit sources. `),
+    creer("a", { href: "#donnees" }, "Voir les données et la méthode"));
 }
 
 
 // --- Explorer ------------------------------------------------------------------------------
 
-const PRODUCTION = "production";
-const MAX_PAYS = 6;
-const [PREMIERE_ANNEE, DERNIERE_ANNEE] = [1990, 2025];
+// Les séries d'énergie viennent d'une autre route de l'API : on leur donne un code "energie:..."
+const SERIES_ENERGIE = [
+  ["energie:petrole:production", "Production de pétrole"], ["energie:petrole:consommation", "Consommation de pétrole"],
+  ["energie:gaz:production", "Production de gaz"], ["energie:gaz:consommation", "Consommation de gaz"],
+  ["energie:gaz:exportations", "Exportations de gaz"],
+];
+const [EXPLORER_DEBUT, EXPLORER_FIN] = [1960, 2025];
 
-const [CROISSANCE, RENTE] = ["NY.GDP.MKTP.KD.ZG", "NY.GDP.PETR.RT.ZS"];
-
-// Choix affichés à l'ouverture et après "Réinitialiser".
-// Un pays garde sa couleur (1 à 6) tant qu'il est affiché.
-const choixDeDepart = () => ({
-  indicateur: PRODUCTION, debut: 2000, fin: 2025, base100: false,
-  masquees: new Set(),   // noms des courbes masquées par un clic dans la légende
-  pays: [{ code: "DZA", couleur: 1 }, { code: "NGA", couleur: 2 },
-         { code: "AGO", couleur: 3 }, { code: "GHA", couleur: 4 }],
-});
-let choix = choixDeDepart();
-let nomsPays = {};
-let limites = {};   // {code de l'indicateur: [première année, dernière année]}
-let derniereDemande = 0;
+// Série prête à tracer : {nom, unite, source, decimales, points}
+async function lireSerie(code) {
+  if (code.startsWith("energie:")) {
+    const [, produit, flux] = code.split(":");
+    const { data, meta } = await lireApi(`/api/energie?produit=${produit}&flux=${flux}`);
+    return { nom: SERIES_ENERGIE.find(([c]) => c === code)[1], unite: meta.unite.replace("m3", "m³"), source: "EIA",
+      decimales: produit === "gaz" ? 1 : 0, points: enXY(data) };
+  }
+  const [serie] = (await lireApi("/api/series?indicateurs=" + code)).data;
+  const { diviseur = 1, unite = serie.unite, decimales = 1 } = AFFICHAGE[code] || {};
+  return { nom: serie.libelle, unite, source: serie.source, decimales, points: enXY(serie.points).map((p) => ({ x: p.x, y: p.y / diviseur })) };
+}
 
 async function remplirExplorer() {
-  const [indicateurs, pays] = (await Promise.all([lireApi("/api/indicateurs"), lireApi("/api/pays")]))
-    .map((reponse) => reponse.data);
-  nomsPays = Object.fromEntries(pays.map((p) => [p.code_iso3, p.nom]));
-  limites = Object.fromEntries(indicateurs.map((i) =>
-    [i.code, [Math.max(i.debut, PREMIERE_ANNEE), Math.min(i.fin, DERNIERE_ANNEE)]]));
-  limites[PRODUCTION] = [PREMIERE_ANNEE, DERNIERE_ANNEE];
+  const indicateurs = (await lireApi("/api/indicateurs")).data.filter((i) => i.code !== CODE.prix);
+  const evenements = await lireEvenements();
+  const champs = Object.fromEntries(["1", "2", "debut", "fin", "prix", "evenements"].map((nom) => [nom, trouver("choix-" + nom)]));
 
-  const nbProducteurs = pays.filter((p) => p.statut_producteur !== "non_producteur").length;
-  afficherPerimetre("explorer", `les ${pays.length} pays d'Afrique, soit ${nbProducteurs} producteurs (au moins`
-    + ` 10 milliers de barils par jour en 2025) et ${pays.length - nbProducteurs} non-producteurs.`);
-
-  // Remplir les listes déroulantes. Les pays sont rangés par groupe.
   const option = (valeur, texte) => creer("option", { value: valeur }, String(texte));
-  trouver("choix-indicateur").replaceChildren(option(PRODUCTION, "Production de pétrole brut"),
-    ...indicateurs.map((i) => option(i.code, `${i.libelle} (${i.unite})`)));
-  trouver("choix-pays").replaceChildren(option("", "Choisir…"),
-    ...Object.entries(GROUPES).map(([statut, groupe]) => creer("optgroup", { label: groupe.nom },
-      ...pays.filter((p) => p.statut_producteur === statut).map((p) => option(p.code_iso3, p.nom)))));
-  for (let annee = PREMIERE_ANNEE; annee <= DERNIERE_ANNEE; annee++) {
-    trouver("choix-debut").append(option(annee, annee));
-    trouver("choix-fin").append(option(annee, annee));
+  const liste = () => [creer("optgroup", { label: "Économie et société" }, ...indicateurs.map((i) => option(i.code, i.libelle))),
+    creer("optgroup", { label: "Énergie" }, ...SERIES_ENERGIE.map(([code, nom]) => option(code, nom)))];
+  champs[1].replaceChildren(...liste());
+  champs[2].replaceChildren(option("", "Rien"), ...liste());
+  for (let annee = EXPLORER_DEBUT; annee <= EXPLORER_FIN; annee++) {
+    champs.debut.append(option(annee, annee));
+    champs.fin.append(option(annee, annee));
   }
 
-  trouver("choix-indicateur").addEventListener("change", (e) => {
-    choix.indicateur = e.target.value;
-    actualiserExplorer();
-  });
-  trouver("choix-pays").addEventListener("change", (e) => {
-    ajouterPays(e.target.value);
-    e.target.value = "";
-  });
-  trouver("choix-debut").addEventListener("change", (e) => {
-    choix.debut = Number(e.target.value);
-    actualiserExplorer();
-  });
-  trouver("choix-fin").addEventListener("change", (e) => {
-    choix.fin = Number(e.target.value);
-    actualiserExplorer();
-  });
-  trouver("choix-echelle").addEventListener("change", (e) => {
-    choix.base100 = e.target.value === "base100";
-    actualiserExplorer();
-  });
-  trouver("reinitialiser").addEventListener("click", () => {
-    choix = choixDeDepart();
-    actualiserExplorer();
-  });
-  actualiserExplorer();
-}
-
-function ajouterPays(code) {
-  if (choix.pays.length >= MAX_PAYS || choix.pays.some((p) => p.code === code)) {
-    return;
-  }
-  const couleursPrises = choix.pays.map((p) => p.couleur);
-  const couleur = [1, 2, 3, 4, 5, 6].find((c) => !couleursPrises.includes(c));
-  choix.pays.push({ code, couleur });
-  actualiserExplorer();
-}
-
-// Met les listes déroulantes en accord avec les choix. Une période vide ou à l'envers est
-// impossible : les années sans donnée, et celles qui croiseraient l'autre limite, sont grisées.
-function accorderFiltres() {
-  const [premiere, derniere] = limites[choix.indicateur];   // la rente, par exemple, s'arrête en 2021
-  choix.fin = Math.min(choix.fin, derniere);
-  choix.debut = Math.max(premiere, Math.min(choix.debut, choix.fin - 1));
-  for (const option of trouver("choix-debut").options) {
-    const annee = Number(option.value);
-    option.disabled = annee < premiere || annee >= choix.fin;
-  }
-  for (const option of trouver("choix-fin").options) {
-    const annee = Number(option.value);
-    option.disabled = annee <= choix.debut || annee > derniere;
-  }
-  trouver("choix-indicateur").value = choix.indicateur;
-  trouver("choix-debut").value = choix.debut;
-  trouver("choix-fin").value = choix.fin;
-
-  ecrireTexte("periode-possible", `Données disponibles de ${premiere} à ${derniere}. La première année doit`
-    + " précéder la dernière.");
-
-  // La croissance et la rente sont déjà des pourcentages : les mettre en base 100 n'a pas de sens
-  const possible = choix.indicateur !== CROISSANCE && choix.indicateur !== RENTE;
-  choix.base100 = choix.base100 && possible;
-  trouver("choix-echelle").disabled = !possible;
-  trouver("choix-echelle").value = choix.base100 ? "base100" : "valeurs";
-  trouver("choix-echelle").options[1].textContent = `Base 100 en ${choix.debut}`;
-}
-
-// Redessine l'onglet après un changement. L'ancien graphique reste visible, atténué, en attendant.
-async function actualiserExplorer() {
-  const demande = ++derniereDemande;
-  const zone = trouver("explorer-graphique");
-  accorderFiltres();
-  afficherPaysChoisis();
-
-  if (choix.pays.length === 0) {
-    zone.replaceChildren(creer("p", {}, "Ajoutez un pays pour afficher ses données."));
-    return;
+  function choixDeDepart() {
+    champs[1].value = CODE.solde;
+    champs[2].value = "";
+    champs.debut.value = 1970;
+    champs.fin.value = EXPLORER_FIN;
+    champs.prix.checked = champs.evenements.checked = true;
   }
 
-  const filtres = `pays=${choix.pays.map((p) => p.code)}&debut=${choix.debut}&fin=${choix.fin}`;
-  const adresse = choix.indicateur === PRODUCTION
-    ? `/api/production?${filtres}` : `/api/series?indicateur=${choix.indicateur}&${filtres}`;
-  zone.classList.add("en-attente");
-  try {
-    const [reponse, brent] = await Promise.all([lireApi(adresse), lireApi("/api/brent?granularite=mensuelle")]);
-    if (demande === derniereDemande) {   // sinon, un autre filtre a changé entre-temps
-      dessinerSeries(zone, reponse);
-      dessinerBrent(brent);
+  let numero = 0;   // si deux demandes se croisent, on ne garde que la dernière
+  async function actualiser() {
+    const demande = ++numero;
+    const codes = [champs[1].value, champs[2].value].filter((code, i, tous) => code && tous.indexOf(code) === i);
+    const [debut, fin] = [Number(champs.debut.value), Number(champs.fin.value)];
+    // Les années impossibles sont grisées dans les listes : la période reste toujours valable
+    for (const o of champs.debut.options) { o.disabled = Number(o.value) >= fin; }
+    for (const o of champs.fin.options) { o.disabled = Number(o.value) <= debut; }
+
+    const zone = trouver("explorer-graphique");
+    zone.classList.add("en-attente");   // l'ancien graphique est grisé jusqu'à l'arrivée des données
+    try {
+      const [prix, ...lues] = await Promise.all([lireSerie(CODE.prix), ...codes.map(lireSerie)]);
+      if (demande !== numero) {
+        return;
+      }
+      dessinerExplorer(lues, prix, debut, fin);
+    } catch (erreur) {
+      zone.replaceChildren(creer("p", { class: "fiche" }, erreur.message));
     }
-  } catch (erreur) {
-    zone.replaceChildren(creer("p", {}, erreur.message));
-  }
-  zone.classList.remove("en-attente");
-}
-
-// Un bouton par pays affiché, pour le retirer
-function afficherPaysChoisis() {
-  trouver("pays-choisis").replaceChildren(...choix.pays.map((p) => {
-    const repere = creer("span", { class: "repere rond" });
-    repere.style.background = `var(--serie-${p.couleur})`;
-    const bouton = creer("button", { type: "button", "aria-label": "Retirer " + nomsPays[p.code] },
-      repere, nomsPays[p.code] + " ×");
-    bouton.addEventListener("click", () => {
-      choix.pays = choix.pays.filter((autre) => autre !== p);
-      choix.masquees.delete(nomsPays[p.code]);
-      actualiserExplorer();
-      trouver("choix-pays").focus();   // le bouton disparaît : le clavier reprend ici
-    });
-    return creer("li", {}, bouton);
-  }));
-  ecrireTexte("nb-pays", `${choix.pays.length} / ${MAX_PAYS} pays`);
-  const complet = choix.pays.length >= MAX_PAYS;
-  trouver("choix-pays").disabled = complet;
-  trouver("choix-pays").options[0].textContent = complet ? "Six pays au maximum" : "Choisir…";
-}
-
-function dessinerSeries(zone, { data, meta }) {
-  const estProduction = choix.indicateur === PRODUCTION;
-  // Décimales adaptées à la donnée : 0,749 pour un IDH, 1 143 pour une production
-  const decimales = { "IDH": 3, [CROISSANCE]: 1, [RENTE]: 1 }[choix.indicateur] || 0;
-  const unite = estProduction ? UNITE : meta.unite;
-
-  const series = choix.pays.map((p) => {
-    const serie = data.find((s) => s.code_iso3 === p.code);
-    return { nom: serie.nom, couleur: `var(--serie-${p.couleur})`,
-      points: serie.points.map((point) => {
-        const valeur = estProduction ? point.valeur / 1000 : point.valeur;
-        return { x: point.annee, y: valeur, texte: nombre(valeur, decimales) };
-      }) };
-  });
-  const vides = series.filter((s) => s.points.length === 0);
-  let pleines = series.filter((s) => s.points.length > 0);
-
-  // Base 100 : chaque valeur est divisée par celle de la première année, puis multipliée par 100.
-  // C'est impossible si cette première valeur manque ou vaut zéro.
-  let sansBase = [];
-  if (choix.base100) {
-    const depart = (s) => s.points.find((p) => p.x === choix.debut)?.y ?? 0;
-    sansBase = pleines.filter((s) => depart(s) <= 0);
-    pleines = pleines.filter((s) => depart(s) > 0).map((s) => ({
-      ...s, points: s.points.map((p) => {
-        const indice = p.y / depart(s) * 100;
-        return { x: p.x, y: indice, texte: `${nombre(indice)} (${p.texte})` };
-      }),
-    }));
+    zone.classList.remove("en-attente");
   }
 
-  zone.replaceChildren();
-  if (pleines.length > 0) {
-    const annees = [...new Set(pleines.flatMap((s) => s.points.map((p) => p.x)))].sort();
-    if (pleines.every((s) => choix.masquees.has(s.nom))) {
-      choix.masquees.clear();   // il reste toujours au moins une courbe visible
+  function dessinerExplorer(lues, prix, debut, fin) {
+    const couper = (serie) => ({ ...serie, points: serie.points.filter((p) => p.x >= debut && p.x <= fin) });
+    const [premiere, seconde] = lues.map(couper);
+    ecrireTexte("explorer-periode", lues.map((s) =>
+      `${s.nom} : données de ${s.points[0].x} à ${s.points.at(-1).x}.`).join(" "));
+    const series = [{ ...premiere, couleur: ALGERIE }];
+    // Même unité : même axe. Sinon, le deuxième indicateur se lit à droite.
+    if (seconde) {
+      series.push({ ...seconde, couleur: SECOND, droite: seconde.unite !== premiere.unite });
     }
-    lineChart(zone, {
-      niveau: "h2", titre: meta.libelle + (choix.base100 ? `, base 100 en ${choix.debut}` : ""),
-      sousTitre: choix.base100
-        ? `La valeur de chaque pays en ${choix.debut} vaut 100. La valeur réelle est entre parenthèses`
-          + ` dans l'infobulle et le tableau (${unite}).`
-        : "Unité : " + unite,
-      description: `Courbes pour ${pleines.map((s) => s.nom).join(", ")}.`,
-      source: meta.source, series: pleines, hauteur: 380,
-      evenements: EVENEMENTS, masquees: choix.masquees,
-      reference: choix.base100 ? { valeur: 100, texte: `100 = niveau de ${choix.debut}` } : null,
-      // L'axe contient zéro, sauf pour l'IDH, dont les variations seraient invisibles
-      inclure: choix.indicateur === "IDH" ? [] : [0],
+    const axeLibre = !series.some((s) => s.droite);
+    if (champs.prix.checked) {
+      series.push({ ...couper(prix), nom: "Prix du pétrole", decimales: 1, couleur: PRIX, fond: "var(--or-fond)", droite: axeLibre, libre: !axeLibre });
+    }
+    if (series.slice(0, lues.length).every((s) => s.points.length === 0)) {
+      trouver("explorer-graphique").replaceChildren(creer("p", { class: "fiche" }, "Pas de données entre ces deux années. Élargissez la période."));
+      return;
+    }
+    const aDroite = series.find((s) => s.droite);
+    const petites = series.filter((s) => !s.droite && !s.libre).flatMap((s) => s.points.map((p) => p.y));
+    const noms = lues.map((s) => s.nom).join(" et ");
+    dessinerDans("explorer-graphique", lineChart, {
+      titre: noms, sousTitre: champs.prix.checked && !axeLibre
+        ? "La silhouette du prix du pétrole a sa propre échelle : ses valeurs sont dans l'infobulle." : undefined,
+      description: `Courbes de ${debut} à ${fin}.`, series, hauteur: 440, limitesX: [debut, fin],
+      // Une série toujours très au-dessus de zéro (PIB par habitant, IDH) a un axe qui ne part pas de zéro
+      inclure: Math.min(...petites) > Math.max(...petites) * 0.5 ? [] : [0],
+      titreGauche: `${seconde && !series[1].droite ? noms : premiere.nom} (${premiere.unite})`,
+      titreDroite: aDroite && `${aDroite.nom} (${aDroite.unite})`,
+      evenements: champs.evenements.checked ? evenements : [],
+      source: [...new Set(series.map((s) => s.source))].join(", "),
       tableau: {
-        colonnes: ["Année", ...pleines.map((s) => s.nom)],
-        lignes: annees.map((annee) => [annee, ...pleines.map((s) => {
+        colonnes: ["Année", ...series.map((s) => `${s.nom} (${s.unite})`)],
+        lignes: Array.from({ length: fin - debut + 1 }, (_, i) => debut + i).map((annee) => [annee, ...series.map((s) => {
           const point = s.points.find((p) => p.x === annee);
-          return point ? point.texte : null;
+          return point ? nombre(point.y, s.decimales) : "–";
         })]),
       },
     });
   }
-  if (vides.length > 0) {
-    zone.append(creer("p", {}, `Pas de donnée sur cette période pour : ${vides.map((s) => s.nom).join(", ")}.`));
-  }
-  if (sansBase.length > 0) {
-    zone.append(creer("p", {}, `Base 100 impossible pour : ${sansBase.map((s) => s.nom).join(", ")}`
-      + ` (valeur absente ou nulle en ${choix.debut}). Choisissez une autre année de départ.`));
-  }
-}
 
-function dessinerBrent({ data, meta }) {
-  // Sur l'axe horizontal, "2020-04" devient 2020,25 (avril = 3 mois après janvier)
-  const mois = data.map((b) => {
-    const [annee, numero] = b.periode.split("-").map(Number);
-    return { x: annee + (numero - 1) / 12, y: b.valeur, texte: nombre(b.valeur, 2) + " $",
-      nom: new Date(annee, numero - 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) };
-  }).filter((b) => b.x >= choix.debut && b.x < choix.fin + 1);
+  trouver("filtres").addEventListener("change", actualiser);
+  trouver("reinitialiser").addEventListener("click", () => {
+    choixDeDepart();
+    actualiser();
+  });
+  choixDeDepart();
+  await actualiser();
 
-  trouver("explorer-brent").replaceChildren();
-  lineChart(trouver("explorer-brent"), {
-    niveau: "h2", titre: "Le prix du Brent sur la même période", sousTitre: "Moyenne mensuelle, en dollars par baril",
-    description: "Courbe du prix mensuel.", source: meta.source, hauteur: 320, ecart: 1 / 12,
-    evenements: EVENEMENTS.map((e) => ({ ...e, x: e.mois })),
-    formatX: (x) => mois.find((b) => b.x === x).nom,
-    series: [{ nom: "Brent", couleur: "var(--brent)", points: mois }],
-    tableau: { colonnes: ["Mois", "Prix moyen (dollars)"], lignes: mois.map((b) => [b.nom, nombre(b.y, 2)]) },
+  // Prix mensuel du Brent : le mois devient une année à virgule ("1990-07" -> 1990,5)
+  const { data } = await lireApi("/api/brent?granularite=mensuelle");
+  const nomsMois = Object.values(MOIS);
+  const mois = data.map((l) => ({ x: Number(l.periode.slice(0, 4)) + (Number(l.periode.slice(5)) - 1) / 12, y: l.valeur }));
+  const enMois = (x) => `${nomsMois[Math.round((x % 1) * 12)]} ${Math.floor(x + 0.01)}`;
+  const [bas, haut] = [mois.reduce((a, b) => (b.y < a.y ? b : a)), mois.reduce((a, b) => (b.y > a.y ? b : a))];
+  dessinerDans("explorer-brent", lineChart, {
+    titre: `De ${nombre(bas.y)} à ${nombre(haut.y)} dollars : le prix moyen du Brent chaque mois`,
+    sousTitre: `Le plus bas en ${enMois(bas.x)}, le plus haut en ${enMois(haut.x)}. En dollars courants par baril.`,
+    description: "Courbe mensuelle depuis mai 1987.", series: [{ nom: "Brent", couleur: PRIX, fond: "var(--or-fond)", points: mois }],
+    ecart: 1 / 12, decimales: 1, formatX: enMois, hauteur: 340,
+    evenements: evenements.filter((e) => e.x > 1987), source: "EIA, par DataHub",
   });
 }
 
 
-// --- H1 : Brent et croissance ------------------------------------------------------------------
-
-// Écart de chaque valeur à la moyenne, divisé par l'écart-type. Deux séries d'ordres de
-// grandeur différents se comparent alors sur un même axe ; l'infobulle montre la vraie valeur.
-function centrerReduire(lignes, champ) {
-  const valeurs = lignes.map((l) => l[champ]);
-  const moyenne = valeurs.reduce((s, v) => s + v, 0) / valeurs.length;
-  const ecartType = Math.sqrt(valeurs.reduce((s, v) => s + (v - moyenne) ** 2, 0) / valeurs.length);
-  return lignes.map((l) => ({
-    x: l.annee, y: (l[champ] - moyenne) / ecartType, texte: nombreSigne(l[champ], 1) + " %" }));
-}
+// --- H1 : le baril commande-t-il l'économie ? -------------------------------------------------
 
 async function remplirH1() {
-  const [h1, pays] = (await Promise.all([lireApi("/api/hypotheses/h1"), lireApi("/api/pays")]))
-    .map((reponse) => reponse.data);
-  const retenu = h1.resultats[h1.decalage_retenu];
-  const nbProducteurs = h1.echantillon.producteurs.length;
-  const groupes = [
-    { nom: "Producteurs", champ: "croissance_producteurs", couleur: "var(--historiques)", taille: nbProducteurs,
-      test: retenu.producteurs, droite: retenu.regression },
-    { nom: "Non-producteurs", champ: "croissance_non_producteurs", couleur: "var(--non-producteurs)",
-      taille: h1.echantillon.non_producteurs.length,
-      test: retenu.non_producteurs, droite: retenu.regression_non_producteurs },
-  ];
+  const h1 = (await lireApi("/api/hypotheses/h1")).data;
+  const evenements = await lireEvenements();
+  afficherVerdict("h1", h1);
 
-  const { producteurs, non_producteurs: temoins } = h1.echantillon;   // listes de codes ISO3
-  const nbTousProducteurs = pays.filter((p) => p.statut_producteur !== "non_producteur").length;
-  const ecartes = pays.filter((p) => !producteurs.includes(p.code_iso3) && !temoins.includes(p.code_iso3));
-  afficherPerimetre("h1", `${producteurs.length} des ${nbTousProducteurs} producteurs et ${temoins.length} des`
-    + ` ${pays.length - nbTousProducteurs} non-producteurs, car il faut au moins 20 années de données, ce qui écarte`
-    + ` ${ecartes.length} pays (${enumerer(ecartes.map((p) => p.nom))}).`);
+  // Preuve : les quatre corrélations sur une échelle de -1 à +1
+  const jauges = [...h1.indicateurs].sort((a, b) => b.suit_le_baril - a.suit_le_baril
+    || Math.abs(b.essais[b.decalage_retenu].spearman) - Math.abs(a.essais[a.decalage_retenu].spearman));
+  trouver("h1-preuve").replaceChildren(creer("figure", { class: "jauges" },
+    creer("figcaption", {}, "Lien avec le prix du pétrole, de −1 (sens contraire) à +1 (même sens)"),
+    ...jauges.map((i) => {
+      const { spearman } = i.essais[i.decalage_retenu];
+      const trait = creer("i"), rond = creer("b", {}, nombreSigne(spearman, 2));
+      trait.style.left = `${50 + Math.min(spearman, 0) * 50}%`;
+      trait.style.width = `${Math.abs(spearman) * 50}%`;
+      rond.style.left = `${50 + spearman * 50}%`;
+      return creer("div", { class: i.suit_le_baril ? "jauge suit" : "jauge" },
+        creer("p", {}, creer("strong", {}, majuscule(i.nom)), i.suit_le_baril ? "suit le baril" : "lien non démontré"),
+        creer("div", { class: "axe-jauge" }, trait, rond));
+    })));
 
-  const [avecPetrole, sansPetrole] = groupes.map((g) => g.test);
-  afficherVerdict("h1-verdict", h1.verdict, `Sur ${avecPetrole.n} ans, la corrélation entre la variation du Brent et la`
-    + ` croissance moyenne des producteurs est de ${ecrireTest(avecPetrole)} : elle n'est pas significative.`
-    + ` Chez les non-producteurs, elle est de ${ecrireTest(sansPetrole)}. Le lien n'est donc pas plus fort`
-    + " dans les pays qui produisent du pétrole.");
-  afficherDuel("h1-duel", groupes.map((g) => ({
-    couleur: g.couleur, chiffre: nombre(g.test.spearman, 2), qui: `${g.taille} ${g.nom.toLowerCase()}`,
-    detail: ecrireSignification(g.test.p_spearman) })));
-
-  // Deux graphiques côte à côte, avec la même échelle : le Brent face à chaque groupe de pays
-  const ecartsBrent = centrerReduire(h1.series, "variation_brent");
-  const echelleCommune = groupes.flatMap((g) => centrerReduire(h1.series, g.champ)).concat(ecartsBrent).map((p) => p.y);
-  trouver("h1-courbes").replaceChildren();
-  for (const g of groupes) {
-    const cellule = creer("div");
-    trouver("h1-courbes").append(cellule);
-    lineChart(cellule, {
-      titre: `${g.nom} : corrélation de ${nombre(g.test.spearman, 2)}`,
-      sousTitre: "Écart à la moyenne, en écarts-types",
-      description: "Variation du Brent et croissance du PIB, de 2000 à 2025.",
-      source: "EIA et Banque mondiale, " + CALCULS, hauteur: 300, signe: true, inclure: echelleCommune,
-      evenements: EVENEMENTS,
+  // Courbes et nuage de l'indicateur choisi
+  const parCode = Object.fromEntries(h1.indicateurs.map((i) => [i.code, i]));
+  const ordre = [CODE.solde, CODE.reserves, CODE.croissance, CODE.dinar];
+  creerOnglets("h1-choix", ordre.map((code) => ({ valeur: code, nom: majuscule(parCode[code].nom) })), (code) => {
+    const i = parCode[code];
+    const { diviseur = 1 } = AFFICHAGE[code] || {};
+    const unite = { [CODE.solde]: "% du PIB", [CODE.reserves]: "milliards de dollars", [CODE.croissance]: "% par an", [CODE.dinar]: "dinars" }[code];
+    const niveaux = i.serie.map((p) => ({ x: p.annee, y: p.niveau / diviseur }));
+    const [debut, fin] = i.annees;
+    dessinerDans("h1-courbes", lineChart, {
+      titre: `${majuscule(i.nom)} et prix du pétrole`,
+      sousTitre: `Deux échelles différentes : on compare les mouvements, pas les hauteurs.`,
+      description: `Deux courbes de ${debut} à ${fin}.`, hauteur: 420, evenements,
+      titreGauche: `${majuscule(i.nom)} (${unite})`, titreDroite: "Prix du pétrole (dollars par baril)",
       series: [
-        { nom: "Variation du Brent", couleur: "var(--brent)", points: ecartsBrent },
-        { nom: "Croissance du PIB", couleur: g.couleur, points: centrerReduire(h1.series, g.champ) },
+        { nom: majuscule(i.nom), couleur: ALGERIE, decimales: 1, points: niveaux },
+        { nom: "Prix du pétrole", couleur: PRIX, fond: "var(--or-fond)", decimales: 1, droite: true,
+          points: h1.prix.filter((p) => p.annee >= debut).map((p) => ({ x: p.annee, y: p.niveau })) },
       ],
+      source: `${SOURCES[code]} ; ${SOURCE_PRIX}`,
       tableau: {
-        colonnes: ["Année", "Variation du Brent (%)", "Croissance du PIB (%)"],
-        lignes: h1.series.map((s) => [s.annee, nombre(s.variation_brent, 1), nombre(s[g.champ], 1)]),
+        colonnes: ["Année", `${majuscule(i.nom)} (${unite})`, "Prix (dollars par baril)"],
+        lignes: niveaux.map((p) => [p.x, nombre(p.y, 1), nombre(h1.prix.find((q) => q.annee === p.x).niveau, 1)]),
       },
     });
+    const quand = i.decalage_retenu === 0 ? "la même année" : "un an après";
+    dessinerDans("h1-nuage", scatterChart, {
+      ...optionsNuage(i),
+      titre: `${majuscule(i.nom)} : ce qui se passe ${quand} quand le prix bouge`,
+      sousTitre: `Un point par année. Corrélation de Spearman : ${ecrireTest(i.essais[i.decalage_retenu])}`
+        + ` sur ${i.essais[0].n} années. La droite explique ${nombre(i.regression.r2 * 100)} % des écarts entre années.`,
+      hauteur: 440, source: `calculs du projet, données ${SOURCES[code]} et Energy Institute`,
+    });
+  });
+
+  remplirSimulateur(parCode[CODE.solde]);
+
+  // Bonus : prévoir la croissance
+  const prevision = h1.prevision;
+  const mieux = prevision.erreur_moyenne_modele < prevision.erreur_moyenne_naive;
+  ecrireAvecGras("h1-prevision-texte", `**${mieux ? "Un peu." : "Non."}** Nous avons calculé une droite sur ${prevision.apprentissage.join("-")}, puis nous l'avons`
+    + ` essayée sur ${prevision.essai.join("-")}, des années qu'elle n'avait jamais vues. Elle se trompe en moyenne de`
+    + ` ${nombre(prevision.erreur_moyenne_modele, 1)} point. Annoncer chaque année la croissance moyenne du passé`
+    + ` (${nombre(prevision.prevision_naive, 1)} %) ne se trompe que de ${nombre(prevision.erreur_moyenne_naive, 1)} point.`);
+  dessinerDans("h1-prevision", lineChart, {
+    titre: "Croissance réelle et croissance prévue par le modèle", sousTitre: "En % par an.",
+    description: "Deux courbes de 2011 à 2025.", signe: true, decimales: 1, hauteur: 300,
+    series: [{ nom: "Croissance réelle", couleur: ALGERIE, points: enXY(prevision.serie, "reel") },
+             { nom: "Prévue avec le seul prix du pétrole", couleur: PRIX, pointilles: true, points: enXY(prevision.serie, "prevu") }],
+    source: "calculs du projet, données Banque mondiale et Energy Institute",
+    tableau: { colonnes: ["Année", "Réelle (%)", "Prévue (%)"], lignes: prevision.serie.map((p) => [p.annee, nombreSigne(p.reel, 1), nombreSigne(p.prevu, 1)]) },
+  });
+
+  afficherTableau("h1-tableau",
+    ["Indicateur", "La même année", "Un an après", "Première moitié", "Seconde moitié", "Niveaux (trompeur)"],
+    h1.indicateurs.map((i) => [majuscule(i.nom) + ` (${i.annees.join("-")})`, ...i.essais.map(ecrireTest),
+      ...i.moities.map(ecrireTest), ecrireTest(i.niveaux)]));
+}
+
+// Nuage : variation du prix en abscisse, variation de l'indicateur en ordonnée
+function optionsNuage(indicateur) {
+  const aNommer = [1974, 1979, 1986, 1991, 1998, 2009, 2014, 2015, 2020, 2021];
+  const serie = { nom: "Années", couleur: ALGERIE, points: indicateur.serie.map((p) =>
+    ({ x: p.variation_prix, y: p.variation, nom: String(p.annee), etiquette: aNommer.includes(p.annee) })) };
+  return {
+    series: [serie], droites: [{ serie, ...indicateur.regression }],
+    description: "Nuage de points avec sa droite de régression.",
+    x: { titre: indicateur.decalage_retenu ? "Variation du prix l'année d'avant (%)" : "Variation du prix du pétrole (%)",
+         nom: "prix du pétrole (%)", signe: true, decimales: 0 },
+    y: { titre: `${majuscule(indicateur.nom)} : variation (${indicateur.unite_variation})`, nom: indicateur.unite_variation, signe: true, decimales: 1 },
+  };
+}
+
+// Simulateur : la droite de régression du solde courant, lue pour une variation du prix choisie
+function remplirSimulateur(indicateur) {
+  const { pente, constante, erreur_type, r2 } = indicateur.regression;
+  const curseur = trouver("simulateur-prix");
+  // On reste dans les variations déjà observées : au-delà, la droite n'a rien appris
+  const observees = indicateur.serie.map((p) => p.variation_prix);
+  curseur.min = Math.ceil(Math.min(...observees));
+  curseur.max = Math.floor(Math.max(...observees));
+  curseur.value = -40;
+  const attendu = () => constante + pente * Number(curseur.value);
+
+  ecrireTexte("h1-simulateur-texte", "Le solde courant est l'indicateur le plus lié au prix : la droite de régression explique"
+    + ` ${nombre(r2 * 100)} % de ses variations depuis ${indicateur.annees[0]}. Déplacez le curseur pour voir ce qu'elle annonce.`);
+  const nuage = dessinerDans("simulateur-nuage", scatterChart, {
+    ...optionsNuage(indicateur), hauteur: 360, titre: "Ce qui s'est vraiment passé, année par année",
+    source: "calculs du projet, données FMI et Energy Institute",
+    curseur: () => ({ x: Number(curseur.value), y: attendu(), marge: 2 * erreur_type }),
+  });
+
+  function actualiser() {
+    const variation = Number(curseur.value);
+    trouver("simulateur-valeur").textContent = typographie(nombreSigne(variation) + " %");
+    trouver("simulateur-resultat").replaceChildren(nombreSigne(attendu(), 1), creer("small", {}, " points de PIB"));
+    ecrireTexte("simulateur-marge", `À ${nombre(2 * erreur_type, 1)} points près, dans environ 19 cas sur 20 : c'est la longueur du trait vertical.`);
+    const proche = indicateur.serie.reduce((a, b) =>
+      (Math.abs(b.variation_prix - variation) < Math.abs(a.variation_prix - variation) ? b : a));
+    ecrireTexte("simulateur-reel", `Année la plus proche : ${proche.annee}. Le prix avait changé de ${nombreSigne(proche.variation_prix)} %`
+      + ` et le solde courant de ${nombreSigne(proche.variation, 1)} points.`);
+    nuage.redessiner();
   }
-
-  // Nuage de points : une année = un point par groupe. Les années de crise sont nommées.
-  const series = groupes.map((g) => ({
-    nom: g.nom, couleur: g.couleur,
-    points: h1.series.map((s) => ({ x: s.variation_brent, y: s[g.champ], nom: String(s.annee),
-      etiquette: g.nom === "Producteurs" && [2009, 2020].includes(s.annee) })) })).reverse();
-  trouver("h1-nuage").replaceChildren();
-  scatterChart(trouver("h1-nuage"), {
-    titre: "Quand le Brent augmente, la croissance suit-elle ?",
-    sousTitre: "Chaque point est une année. La droite de régression résume la tendance de chaque groupe.",
-    description: "Variation du Brent et croissance moyenne du PIB, de 2000 à 2025.",
-    source: "EIA et Banque mondiale, " + CALCULS, series, nomsDecales: true,
-    droites: groupes.map((g) => ({ serie: series.find((s) => s.nom === g.nom), ...g.droite })),
-    x: { titre: "Variation annuelle du Brent (%)", nom: "% de variation du Brent", decimales: 1, signe: true },
-    y: { titre: "Croissance moyenne du PIB (%)", nom: "% de croissance du PIB", decimales: 1, signe: true },
-    tableau: {
-      colonnes: ["Droite de régression", "Pente", "Constante", "R²", "p"],
-      lignes: groupes.map((g) => [g.nom, nombre(g.droite.pente, 3), nombre(g.droite.constante, 2),
-        nombre(g.droite.r2, 2), nombre(g.droite.p, 3)]),
-    },
-  });
-
-  // Corrélation de chaque pays, avec le seuil à partir duquel elle est significative
-  const seuil = h1.correlation_minimale_significative;
-  // Tests multiples : avec la correction de Bonferroni, le seuil de 5 % est divisé par le nombre de tests
-  const seuilCorrige = 0.05 / nbProducteurs;
-  const isoles = retenu.pays.filter((p) => p.spearman > 0 && p.p_spearman < 0.05);
-  const resistants = isoles.filter((p) => p.p_spearman < seuilCorrige);
-  ecrireTexte("h1-hasard", `Pris seuls, ${isoles.length} pays dépassent le seuil : ${enumerer(isoles.map((p) => p.nom))}.`
-    + ` C'est probablement dû au hasard. Nous faisons ${nbProducteurs} tests, et plus on en fait, plus on risque de`
-    + ` trouver un faux lien. Avec un seuil corrigé (0,05 divisé par ${nbProducteurs}, soit ${nombre(seuilCorrige, 4)}),`
-    + (resistants.length === 0 ? " aucun lien n'est significatif." : ` il en reste ${resistants.length}.`));
-  trouver("h1-pays").replaceChildren();
-  barChart(trouver("h1-pays"), {
-    titre: "Pris un par un, aucun producteur n'a de lien sûr avec le Brent",
-    sousTitre: "Corrélation de Spearman entre la croissance du pays et la variation du Brent",
-    description: "Barres classées de la plus forte corrélation à la plus faible.", source: SOURCE_CALCULS,
-    decimales: 2, nomValeur: "de corrélation",
-    repere: { valeur: seuil, texte: "Seuil pour un seul test : " + nombre(seuil, 2) },
-    barres: retenu.pays.map((p) => ({
-      nom: p.nom, valeur: p.spearman, couleur: "var(--historiques)",
-      details: [{ valeur: ecrireP(p.p_spearman), nom: "" }, { valeur: nombre(p.pearson, 2), nom: "avec Pearson" }] })),
-    tableau: {
-      colonnes: ["Pays", "Spearman", "p", "Pearson", "p", "Années"],
-      lignes: retenu.pays.map((p) => [p.nom, nombre(p.spearman, 2), nombre(p.p_spearman, 3),
-        nombre(p.pearson, 2), nombre(p.p_pearson, 3), p.n]),
-    },
-  });
-
-  const [direct, decale] = h1.resultats;
-  const v = h1.verifications;
-  afficherTableau("h1-verifications", ["Corrélation avec le Brent", "Producteurs", "Non-producteurs"], [
-    ["Même année", ecrireTest(direct.producteurs), ecrireTest(direct.non_producteurs)],
-    ["Un an plus tard", ecrireTest(decale.producteurs), ecrireTest(decale.non_producteurs)],
-    ["Sans la Libye", ecrireTest(v.sans_la_libye), null],
-    ["Sans l'année 2020", ecrireTest(v.sans_2020), ecrireTest(v.non_producteurs_sans_2020)],
-  ]);
-  afficherListe("h1-limites", h1.limites);
+  curseur.addEventListener("input", actualiser);
+  actualiser();
 }
 
 
-// --- H2 : rente et développement humain ------------------------------------------------------------
+// --- H2 : diversification -----------------------------------------------------------------------
 
 async function remplirH2() {
-  const [h2, pays] = (await Promise.all([lireApi("/api/hypotheses/h2"), lireApi("/api/pays")]))
-    .map((reponse) => reponse.data);
-  const parEcart = h2.pays.filter((p) => p.ecart_idh !== null).sort((a, b) => b.ecart_idh - a.ecart_idh);
-  const dessus = parEcart.filter((p) => p.forte_rente && p.ecart_idh >= 0);
-  const dessous = parEcart.filter((p) => p.forte_rente && p.ecart_idh < 0).reverse();
-  const noms = (liste) => liste.map((p) => p.nom).join(", ");
-  const forteRente = { nom: `Forte rente (${h2.a_revenu_egal.seuil_forte_rente} % du PIB ou plus)`, couleur: "var(--forte-rente)" };
-  const autres = { nom: "Autres pays", couleur: "var(--non-producteurs)" };
+  const h2 = (await lireApi("/api/hypotheses/h2")).data;
+  const agriculture = (await lireApi("/api/series?indicateurs=" + CODE.agriculture)).data[0].points;
+  const evenements = await lireEvenements();
+  const { carburants, industrie } = h2.series;
+  const { annee, carburants: part } = h2.derniere_valeur;
+  const [debut, fin] = [industrie[0], industrie.at(-1)];
+  afficherVerdict("h2", h2);
 
-  const tousProducteurs = h2.pays.filter((p) => p.statut !== "non_producteur");
-  const producteurs = parEcart.filter((p) => p.statut !== "non_producteur");   // à revenu égal
-  const absents = pays.filter((p) => !h2.pays.some((present) => present.code_iso3 === p.code_iso3));
-  const sansPib = tousProducteurs.filter((p) => p.ecart_idh === null);
-  afficherPerimetre("h2", `${h2.pays.length} des ${pays.length} pays, car l'IDH de 2021 manque pour un pays`
-    + ` (${enumerer(absents.map((p) => p.nom))}) ; et, à revenu égal, ${producteurs.length} des ${tousProducteurs.length}`
-    + ` producteurs, car le PIB par habitant manque pour un autre (${enumerer(sansPib.map((p) => p.nom))}).`);
-  afficherVerdict("h2-verdict", h2.verdict, h2.conclusion);
-  afficherDuel("h2-duel", [
-    { couleur: forteRente.couleur, chiffre: `${dessous.length} sur ${h2.a_revenu_egal.forte_rente.n}`,
-      qui: "Pays à forte rente sous l'IDH attendu", detail: noms(dessous) },
-    { couleur: forteRente.couleur, chiffre: `${dessus.length} sur ${h2.a_revenu_egal.forte_rente.n}`,
-      qui: "Pays à forte rente au-dessus", detail: noms(dessus) },
-  ]);
+  const partIndustrie = (p) => ({ nom: `Industrie dans le PIB, ${p.annee}`, morceaux: [{ valeur: p.valeur, couleur: ALGERIE, texte: nombre(p.valeur, 1) + " %" }] });
+  trouver("h2-preuve").replaceChildren(creerBarres("Une économie qui vend toujours la même chose", [
+    { nom: `Carburants dans les exportations, ${annee}`, morceaux: [{ valeur: part, couleur: PETROLE, texte: nombre(part, 1) + " %" }] },
+    partIndustrie(debut), partIndustrie(fin)], 100));
 
-  ecrireTexte("h2-retenir", "Le pétrole ne garantit pas un bon développement humain, mais il ne l'empêche pas non plus."
-    + ` À revenu égal, ${dessous.length} pays à forte rente sur ${h2.a_revenu_egal.forte_rente.n} ont un IDH plus bas que`
-    + ` prévu, et ${dessus.length} un IDH plus haut.`);
+  ecrireTexte("h2-retenir", `Sur 100 dollars exportés en ${annee}, ${nombre(part)} viennent encore des carburants. L'industrie, qui pourrait prendre`
+    + ` le relais, pèse moins dans le PIB qu'en ${debut.annee}. L'agriculture progresse : ${nombre(agriculture[0].valeur, 1)} % du PIB en`
+    + ` ${agriculture[0].annee}, ${nombre(agriculture.at(-1).valeur, 1)} % en ${agriculture.at(-1).annee}. Mais cela ne se voit presque pas dans les exportations.`);
 
-  // Seuls les pays à forte rente ont leur nom écrit. Les autres sont trop serrés près de 0 % :
-  // leur nom s'affiche au survol.
-  const sansForteRente = h2.pays.filter((p) => !p.forte_rente);
-  const presDeZero = h2.pays.filter((p) => p.rente_moyenne < 1);
-  const versPoint = (p) => ({ x: p.rente_moyenne, y: p.idh, nom: p.nom, etiquette: p.forte_rente });
-  trouver("h2-nuage").replaceChildren();
-  scatterChart(trouver("h2-nuage"), {
-    titre: "Beaucoup de pétrole ne garantit pas un IDH élevé",
-    sousTitre: `Chaque point est un pays africain (${h2.pays.length} pays). ${presDeZero.length} d'entre eux ont une`
-      + " rente inférieure à 1 % : passez la souris sur un point pour lire son nom.",
-    description: "Rente pétrolière moyenne et indice de développement humain en 2021.",
-    source: "Banque mondiale (rente), PNUD (IDH)", hauteur: 480,
-    series: [{ ...autres, points: sansForteRente.map(versPoint) },
-             { ...forteRente, points: h2.pays.filter((p) => p.forte_rente).map(versPoint) }],
-    x: { titre: "Rente pétrolière moyenne, 2000-2021 (% du PIB)", nom: "% du PIB de rente", decimales: 1 },
-    y: { titre: "IDH en 2021", nom: "d'IDH", decimales: 3 },
-    tableau: {
-      colonnes: ["Pays", "Rente moyenne (% du PIB)", "IDH 2021", "IDH attendu", "Écart"],
-      lignes: h2.pays.map((p) => [p.nom, nombre(p.rente_moyenne, 1), nombre(p.idh, 3),
-        p.ecart_idh === null ? null : nombre(p.idh_attendu, 3), p.ecart_idh === null ? null : nombreSigne(p.ecart_idh, 3)]),
-    },
+  dessinerDans("h2-carburants", lineChart, {
+    titre: "La part des carburants dans les exportations", sousTitre: "En % des exportations de marchandises. La courbe s'arrête quand les données manquent.",
+    description: "Courbe de 1966 à 2024.", series: [{ nom: "Carburants", couleur: PETROLE, points: enXY(carburants) }],
+    decimales: 1, inclure: [0, 100], hauteur: 380, evenements, reference: { valeur: h2.seuil, texte: "Notre seuil : 90 %" },
+    bandes: [{ debut: 2017.5, fin: 2023.5, classe: "sans-donnees" }], mots: [{ x: 2020.5, y: 45, texte: "non déclaré", classe: "discret" }],
+    source: "Banque mondiale", tableau: { colonnes: ["Année", "Carburants (%)"], lignes: carburants.map((p) => [p.annee, nombre(p.valeur, 1)]) },
   });
 
-  trouver("h2-ecarts").replaceChildren();
-  barChart(trouver("h2-ecarts"), {
-    titre: "Les pays à forte rente sont des deux côtés",
-    sousTitre: `Écart entre l'IDH réel et l'IDH attendu en 2021, pour ${producteurs.length} producteurs`,
-    description: "Barres classées du meilleur écart au plus mauvais.", source: SOURCE_CALCULS,
-    decimales: 3, signe: true, nomValeur: "d'écart", cotes: ["Sous l'IDH attendu", "Au-dessus"],
-    groupes: [{ ...autres, nom: "Autres producteurs" }, forteRente],
-    barres: producteurs.map((p) => ({
-      nom: p.nom, valeur: p.ecart_idh, couleur: (p.forte_rente ? forteRente : autres).couleur,
-      details: [{ valeur: nombre(p.idh, 3), nom: "IDH réel" }, { valeur: nombre(p.idh_attendu, 3), nom: "IDH attendu" }] })),
-    tableau: {
-      colonnes: ["Pays", "Écart", "IDH réel", "IDH attendu", "PIB par habitant (parité de pouvoir d'achat)"],
-      lignes: producteurs.map((p) => [p.nom, nombreSigne(p.ecart_idh, 3), nombre(p.idh, 3),
-        nombre(p.idh_attendu, 3), nombre(p.pib_habitant)]),
-    },
+  const t = h2.tendances.industrie;
+  dessinerDans("h2-industrie", lineChart, {
+    titre: "L'industrie manufacturière et l'agriculture dans le PIB",
+    sousTitre: `En % du PIB. En pointillés, la tendance de l'industrie : ${nombreSigne(t.pente * 10, 1)} point tous les dix ans (${ecrireP(t.p)}).`,
+    description: "Industrie de 1970 à 2024, agriculture depuis 1999.",
+    series: [{ nom: "Industrie manufacturière", couleur: ALGERIE, points: enXY(industrie) },
+             { nom: "Agriculture (depuis 1999)", couleur: SECOND, points: enXY(agriculture) }],
+    droites: [{ ...t, debut: t.annees[0], fin: t.annees[1], couleur: ALGERIE }], decimales: 1, hauteur: 380, evenements,
+    source: "ONU pour l'industrie, Banque mondiale pour l'agriculture",
+    tableau: { colonnes: ["Année", "Industrie (%)", "Agriculture (%)"], lignes: industrie.map((p) => {
+      const a = agriculture.find((q) => q.annee === p.annee);
+      return [p.annee, nombre(p.valeur, 1), a ? nombre(a.valeur, 1) : "–"];
+    }) },
   });
 
-  const ligne = (nom, c) => [nom, c.n, ecrireTest(c), `${nombre(c.pearson, 2)} (${ecrireP(c.p_pearson)})`];
-  afficherTableau("h2-correlations", ["Rente moyenne et…", "Pays", "Spearman", "Pearson"], [
-    ligne("IDH en 2021", h2.correlation_rente_idh),
-    ligne("IDH en 2021, producteurs seuls", h2.correlation_rente_idh_producteurs),
-    ligne("Progrès de l'IDH de 2000 à 2021", h2.correlation_rente_progression_idh),
-  ]);
-  afficherListe("h2-limites", [...h2.limites,
-    "Le Soudan du Sud a une forte rente, mais son PIB par habitant en parité de pouvoir d'achat n'est pas publié : il manque à la comparaison à revenu égal."]);
+  const colonnes = (cle, couleur) => h2.decennies.filter((d) => d[cle] !== null).map((d) => ({
+    nom: `${d.debut}-${String(d.debut + 9).slice(2)}`, valeur: d[cle], couleur, pale: d["nb_annees_" + cle] < 5,
+    note: `moyenne de ${d["nb_annees_" + cle]} année${d["nb_annees_" + cle] > 1 ? "s" : ""} connue${d["nb_annees_" + cle] > 1 ? "s" : ""}` }));
+  const parDecennie = (id, cle, couleur, titre, nomValeur, reference) => dessinerDans(id, columnChart, {
+    titre, sousTitre: "Moyenne par décennie. Colonne pâle : moins de cinq années connues.", description: "Une colonne par décennie.",
+    colonnes: colonnes(cle, couleur), nomValeur, decimales: 1, reference, source: cle === "industrie" ? "ONU" : "Banque mondiale" });
+  parDecennie("h2-decennies-carburants", "carburants", PETROLE, "Carburants, en % des exportations", "% des exportations", { valeur: h2.seuil });
+  parDecennie("h2-decennies-industrie", "industrie", ALGERIE, "Industrie, en % du PIB", "% du PIB");
 }
 
 
-// --- H3 : anciens et nouveaux producteurs --------------------------------------------------------------
+// --- H3 : niveau de vie ----------------------------------------------------------------------------
 
 async function remplirH3() {
-  const [h3, pays] = (await Promise.all([lireApi("/api/hypotheses/h3"), lireApi("/api/pays")]))
-    .map((reponse) => reponse.data);
-  const derniere = h3.series[h3.series.length - 1];
-  const { comparaison, depuis_le_sommet: sommet } = h3;
-  const [depuisDebut, fin] = comparaison.periodes.map((p) => p.join("-"));
-  const depuisSommet = sommet.periodes[0].join("-");
-  const source = "EIA, " + CALCULS;
-  const legende = [GROUPES.historique, GROUPES.nouveau];
-  const part = comparaison.groupes.historique;
+  const h3 = (await lireApi("/api/hypotheses/h3")).data;
+  const reserves = (await lireApi("/api/series?indicateurs=" + CODE.reserves)).data[0].points;
+  const evenements = await lireEvenements();
+  afficherVerdict("h3", h3);
 
-  const nbTousProducteurs = pays.filter((p) => p.statut_producteur !== "non_producteur").length;
+  trouver("h3-preuve").replaceChildren(creerBarres("Temps passé par le PIB par habitant sous son niveau d'avant le choc",
+    h3.chocs.map((c) => ({ nom: `Choc de ${c.annee}`, morceaux: [{ valeur: c.recul.annees, couleur: "var(--choc)",
+      texte: c.recul.annees === 0 ? "aucun recul" : `${c.recul.annees} ans` }] })), 20));
 
-  afficherVerdict("h3-verdict", h3.verdict,
-    `La part des historiques passe de ${nombre(part.part_avant, 1)} % en ${depuisDebut} à ${nombre(part.part_apres, 1)} %`
-    + ` en moyenne sur ${fin}. Pour la seule année ${derniere.annee}, elle est de ${nombre(derniere.parts.historique, 1)} %.`
-    + " Cette baisse vient surtout de la hausse des nouveaux.");
-  afficherPerimetre("h3", `les ${nbTousProducteurs} producteurs, sur ${h3.pays.length} lignes dans le graphique par pays,`
-    + " car le Soudan et le Soudan du Sud y sont réunis.");
-  afficherDuel("h3-duel", ["historique", "nouveau"].map((statut) => {
-    const g = comparaison.groupes[statut];
-    return {
-      couleur: GROUPES[statut].couleur, qui: GROUPES[statut].nom,
-      chiffre: `${nombre(g.part_avant, 1)} % → ${nombre(g.part_apres, 1)} %`,
-      detail: `de la production africaine, de ${depuisDebut} à ${fin} (${nombre(derniere.parts[statut], 1)} %`
-        + ` en ${derniere.annee})`,
-    };
-  }));
-  const [perte, gain] = ["historique", "nouveau"].map((statut) => Math.abs(sommet.groupes[statut].variation_volume));
-  ecrireTexte("h3-compensation", "Les nouveaux prennent des parts, mais ils ne remplacent pas le pétrole perdu."
-    + ` Entre ${depuisSommet}, le sommet de la production, et ${fin}, les historiques ont perdu ${milliers(perte)} ${UNITE}.`
-    + ` Les nouveaux en ont gagné ${milliers(gain)}, soit ${nombre(sommet.compensation)} % des volumes perdus.`);
-  ecrireTexte("h3-entrees", "Année où chaque nouveau producteur a dépassé 10 milliers de barils par jour pour la"
-    + ` première fois : ${await lireEntrees(pays)}.`);
+  const enMilliards = (annee) => nombre(reserves.find((p) => p.annee === annee).valeur / 1e9);
+  ecrireTexte("h3-retenir", `Le choc de 1986 a été le plus dur : il a fallu attendre ${h3.chocs[0].recul.retour} pour que le PIB par habitant retrouve son niveau`
+    + " de 1983-1985. En 2014, le prix s'est effondré aussi, mais le PIB par habitant a continué à monter pendant deux ans. Une explication possible, que nos données"
+    + ` ne prouvent pas : le pays avait ${enMilliards(2013)} milliards de dollars de réserves de change en 2013, contre ${enMilliards(1985)} en 1985.`);
 
-  const couche = (statut, nom) => ({ nom, couleur: GROUPES[statut].couleur, valeurs: h3.series.map((s) => s.volumes[statut] / 1000) });
-  trouver("h3-aires").replaceChildren();
-  stackedArea(trouver("h3-aires"), {
-    titre: "La production recule depuis 2010",
-    sousTitre: "En " + UNITE,
-    description: "Aires empilées de 2000 à 2025 : producteurs historiques, puis nouveaux producteurs.",
-    source, annees: h3.series.map((s) => s.annee), hauteur: 320, evenements: EVENEMENTS,
-    couches: [couche("historique", "Historiques"), couche("nouveau", "Nouveaux")],
-    tableau: {
-      colonnes: ["Année", `Historiques (${UNITE})`, "Nouveaux", "Très petits",
-        "Part des historiques (%)", "Part des nouveaux (%)"],
-      lignes: h3.series.map((s) => [s.annee, milliers(s.volumes.historique), milliers(s.volumes.nouveau),
-        nombre(s.volumes.non_producteur / 1000, 1), nombre(s.parts.historique, 1), nombre(s.parts.nouveau, 1)]),
-    },
+  const pib = enXY(h3.series.pib_par_habitant);
+  const reculs = h3.chocs.filter((c) => c.recul.annees > 0).map((c) => ({ debut: c.recul.debut, fin: c.recul.retour ?? 2025, annees: c.recul.annees, classe: "recul" }));
+  dessinerDans("h3-pib", lineChart, {
+    titre: "Le PIB par habitant depuis 1960", sousTitre: "En dollars constants de 2015, donc sans l'effet de l'inflation. En rouge, les années passées sous le niveau d'avant le choc. L'axe ne part pas de zéro.",
+    description: "Courbe de 1960 à 2025, avec deux périodes de recul.", series: [{ nom: "PIB par habitant", couleur: ALGERIE, points: pib }],
+    inclure: [1500], hauteur: 420, evenements, bandes: reculs,
+    mots: reculs.map((r) => ({ x: (r.debut + r.fin) / 2, y: 1750, texte: `${r.annees} ans`, classe: "recul" })),
+    source: "Banque mondiale", tableau: { colonnes: ["Année", "PIB par habitant (dollars de 2015)"], lignes: pib.map((p) => [p.x, nombre(p.y)]) },
   });
 
-  trouver("h3-part").replaceChildren();
-  lineChart(trouver("h3-part"), {
-    titre: "La part des nouveaux progresse",
-    sousTitre: "En % de la production africaine",
-    description: "Courbe de la part des nouveaux producteurs, de 2000 à 2025.", source, decimales: 1, hauteur: 320, evenements: EVENEMENTS,
-    series: [{ nom: "pour les nouveaux", couleur: GROUPES.nouveau.couleur,
-      points: h3.series.map((s) => ({ x: s.annee, y: s.parts.nouveau, texte: nombre(s.parts.nouveau, 1) + " %" })) }],
-    tableau: { colonnes: ["Année", "Part des nouveaux (%)"], lignes: h3.series.map((s) => [s.annee, nombre(s.parts.nouveau, 1)]) },
+  // Trois petits graphiques, un par choc, à la même échelle
+  const mesures = h3.chocs[0].mesures.map((m) => m.nom);
+  creerOnglets("h3-choix", mesures.map((nom, i) => ({ valeur: i, nom })), (rang) => {
+    const toutes = h3.chocs.map((c) => c.mesures[rang]);
+    const valeurs = toutes.flatMap((m) => m.serie.map((p) => p.valeur));
+    const decimales = rang === 0 ? 0 : 1;
+    trouver("h3-chocs").replaceChildren();
+    h3.chocs.forEach((c, i) => {
+      const m = toutes[i];
+      lineChart(trouver("h3-chocs"), {
+        titre: `Choc de ${c.annee}`,
+        sousTitre: `${nombre(m.avant, decimales)} avant, ${nombre(m.apres, decimales)} après (${m.unite})`,
+        description: `${m.nom}, de cinq ans avant à huit ans après.`, hauteur: 280, decimales,
+        series: [{ nom: m.nom, couleur: ALGERIE, points: m.serie.map((p) => ({ x: p.position, y: p.valeur })) }],
+        inclure: rang === 0 ? [Math.min(...valeurs), Math.max(...valeurs)] : [0, Math.max(...valeurs)], limitesX: [-5, 8],
+        bandes: [{ debut: -3.5, fin: -0.5, classe: "avant" }, { debut: 0.5, fin: 3.5, classe: "apres" }],
+        droites: [{ pente: 0, constante: m.avant, debut: -3, fin: 8, couleur: "var(--encre-douce)" }],
+        evenements: [{ x: 0, nom: "année du choc", court: "", choc: true }],
+        formatAxe: (x) => (x === 0 ? "choc" : `${nombreSigne(x)} ans`), formatX: (x) => String(c.annee + x),
+        source: m.nom === "Chômage" ? `${c.source_chomage}` : "Banque mondiale",
+      });
+    });
   });
 
-  // Quatre barres sur la même échelle : deux groupes, deux périodes de départ
-  const volumes = [[comparaison, depuisDebut], [sommet, depuisSommet]].flatMap(([c, depuis]) =>
-    [["historique", "Historiques"], ["nouveau", "Nouveaux"]].map(([statut, nom]) => ({
-      nom: `${nom}, depuis ${depuis}`, valeur: c.groupes[statut].variation_volume / 1000, couleur: GROUPES[statut].couleur,
-      details: [{ valeur: milliers(c.groupes[statut].volume_avant), nom: "en " + depuis },
-                { valeur: milliers(c.groupes[statut].volume_apres), nom: "en " + fin }] })));
-  trouver("h3-volumes").replaceChildren();
-  barChart(trouver("h3-volumes"), {
-    titre: "En volume : ce que chaque groupe a gagné ou perdu",
-    sousTitre: `En ${UNITE}, jusqu'à ${fin}`,
-    description: "Quatre barres, selon le groupe et la période de départ.", source,
-    signe: true, nomValeur: "de variation", groupes: legende, barres: volumes, cotes: ["Pertes", "Gains"],
-    tableau: { colonnes: ["Groupe", `Variation (${UNITE})`],
-      lignes: volumes.map((b) => [b.nom, nombreSigne(b.valeur)]) },
+  const degrade = (m) => creer("span", { class: m.se_degrade ? "badge echec" : "badge reussi" }, m.se_degrade ? "se dégrade" : "s'améliore");
+  afficherTableau("h3-tableau", ["Choc et mesure", "Avant", "Après", "Écart", "Résultat"], h3.chocs.flatMap((c) => c.mesures.map((m) => {
+    const d = m.unite === "%" ? (Math.abs(m.ecart) < 0.1 ? 2 : 1) : 0;
+    return [`${c.annee}, ${m.nom === "PIB par habitant" ? "PIB par habitant (dollars)" : m.nom.toLowerCase() + " (%)"}`, nombre(m.avant, d), nombre(m.apres, d),
+      nombreSigne(m.ecart, d), degrade(m)];
+  })));
+
+  const idh = enXY(h3.series.idh);
+  dessinerDans("h3-idh", lineChart, {
+    titre: "L'indice de développement humain", sousTitre: "De 0 à 1. Il combine la santé, l'éducation et le revenu. L'axe ne part pas de zéro.", description: "Courbe de 1990 à 2025.",
+    series: [{ nom: "IDH", couleur: ALGERIE, points: idh }], decimales: 3, inclure: [0.55, 0.8], hauteur: 320, evenements, source: "PNUD, rapport 2026",
+    tableau: { colonnes: ["Année", "IDH"], lignes: idh.map((p) => [p.x, nombre(p.y, 3)]) },
+  });
+}
+
+
+// --- H4 : pétrole à vendre ----------------------------------------------------------------------------
+
+async function remplirH4() {
+  const h4 = (await lireApi("/api/hypotheses/h4")).data;
+  const evenements = await lireEvenements();
+  afficherVerdict("h4", h4);
+  const [debut, fin] = [h4.petrole.serie[0], h4.petrole.serie.at(-1)];
+
+  const partage = (p) => ({ nom: String(p.annee), morceaux: [
+    { valeur: 100 - p.part_exportable, couleur: ALGERIE, texte: nombre(100 - p.part_exportable) + " %" },
+    { valeur: p.part_exportable, couleur: PETROLE, texte: `${nombre(p.part_exportable)} % à vendre` }] });
+  trouver("h4-preuve").replaceChildren(creerBarres("Sur 100 barils produits : consommés dans le pays (en vert) ou disponibles pour l'exportation",
+    [partage(debut), partage(fin)], 100));
+
+  ecrireTexte("h4-retenir", `En ${debut.annee}, le pays gardait un baril sur ${nombre(100 / (100 - debut.part_exportable))}. En ${fin.annee}, il en garde un sur`
+    + ` ${nombre(100 / (100 - fin.part_exportable))}. La consommation a été multipliée par ${nombre(fin.consommation / debut.consommation, 1)}.`
+    + ` La production, elle, est encore plus haute qu'en ${debut.annee}, mais elle baisse depuis ${h4.sommet_production.annee}. C'est pourquoi l'hypothèse n'est que nuancée.`);
+
+  creerOnglets("h4-choix", [{ valeur: "petrole", nom: "Pétrole" }, { valeur: "gaz", nom: "Gaz naturel" }], (produit) => {
+    const { unite, serie } = h4[produit];
+    const decimales = produit === "gaz" ? 1 : 0;
+    const consommation = { nom: "Consommation du pays", couleur: ALGERIE, fond: "var(--vert)", points: enXY(serie, "consommation") };
+    const production = { nom: "Production", couleur: PETROLE, fond: "var(--brut)", jusqua: consommation, points: enXY(serie, "production") };
+    // Les mots sont écrits au milieu de leur zone, une année où elle est haute
+    const en = (annee) => serie.find((p) => p.annee === annee);
+    dessinerDans("h4-courbes", lineChart, {
+      titre: produit === "petrole" ? "Le pétrole produit et le pétrole consommé" : "Le gaz produit et le gaz consommé",
+      sousTitre: `En ${unite}. L'écart entre les deux courbes est ce qui reste à vendre.`,
+      description: "Deux courbes de 1980 à 2025, avec leur écart en noir.", series: [production, consommation], decimales, hauteur: 440, evenements,
+      mots: [{ x: 2003, y: (en(2003).production + en(2003).consommation) / 2, texte: "Reste à vendre", classe: "sur-noir" },
+             { x: 2016, y: en(2016).consommation / 2, texte: "Consommé en Algérie", classe: "sur-noir" }],
+      source: "EIA", tableau: { colonnes: ["Année", "Production", "Consommation", "Part exportable (%)"],
+        lignes: serie.map((p) => [p.annee, nombre(p.production, decimales), nombre(p.consommation, decimales), nombre(p.part_exportable, 1)]) },
+    });
+    const tendance = produit === "petrole" ? h4.tendances.part_exportable : h4.gaz.tendances.part_exportable;
+    dessinerDans("h4-part", lineChart, {
+      titre: "La part de la production qui reste à vendre",
+      sousTitre: `En %. Tendance : ${nombreSigne(tendance.pente * 10, 1)} points tous les dix ans (${ecrireP(tendance.p)}).`,
+      description: "Courbe de 1980 à 2025.", series: [{ nom: "Part exportable", couleur: PETROLE, points: enXY(serie, "part_exportable") }],
+      droites: [{ ...tendance, debut: tendance.annees[0], fin: tendance.annees[1], couleur: PETROLE }],
+      decimales: 1, inclure: [0, 100], hauteur: 320, evenements, source: "calculs du projet, données EIA",
+    });
   });
 
-  // En points : un signe moins fait baisser la part des historiques, un signe plus la fait monter
-  const points = (valeur) => nombreSigne(valeur, 1) + " points";
-  const effet = (nom, champ) => [nom, points(comparaison[champ]), points(sommet[champ])];
-  afficherTableau("h3-effets", ["Ce qui change la part des historiques", "Depuis " + depuisDebut, "Depuis " + depuisSommet], [
-    effet("Les nouveaux produisent plus", "effet_des_nouveaux"),
-    effet("Les historiques produisent moins", "effet_des_historiques"),
-    effet("Les très petits producteurs produisent moins", "effet_des_non_producteurs"),
-    effet("Total", "variation_part_historiques"),
-  ]);
-  trouver("h3-effets").querySelector("tbody tr:last-child").classList.add("total");
-
-  const historiques = h3.pays.filter((p) => p.statut === "historique");   // triés du plus fort recul à la plus forte hausse
-  trouver("h3-pays").replaceChildren();
-  barChart(trouver("h3-pays"), {
-    titre: `Chez les historiques, plus fort recul : ${historiques[0].nom}, plus forte hausse : ${historiques[historiques.length - 1].nom}`,
-    sousTitre: `Variation de la production entre ${depuisDebut} et ${fin}, en ${UNITE}`,
-    description: "Barres classées de la plus forte baisse à la plus forte hausse.", source,
-    signe: true, nomValeur: "de variation", groupes: legende, cotes: ["Pertes", "Gains"],
-    barres: h3.pays.map((p) => ({
-      nom: p.nom, valeur: p.variation_volume / 1000, couleur: GROUPES[p.statut].couleur,
-      details: [{ valeur: milliers(p.volume_avant), nom: "en " + depuisDebut }, { valeur: milliers(p.volume_apres), nom: "en " + fin },
-                { valeur: milliersSigne(p.variation_depuis_sommet), nom: "depuis " + depuisSommet }] })),
-    tableau: {
-      colonnes: ["Pays", depuisDebut, fin, "Variation", "Taux annuel moyen (%)", "Variation depuis " + depuisSommet],
-      lignes: h3.pays.map((p) => [p.nom, milliers(p.volume_avant), milliers(p.volume_apres), milliersSigne(p.variation_volume),
-        p.taux_annuel_moyen === null ? null : nombreSigne(p.taux_annuel_moyen, 1), milliersSigne(p.variation_depuis_sommet)]),
-    },
-  });
-  afficherListe("h3-limites", h3.limites);
+  const lignes = [["production", "Production", 1], ["consommation", "Consommation", 1], ["part_exportable", "Part exportable, en points", 2]];
+  const pente = (t, d) => `${nombreSigne(t.pente, d)} par an (${ecrireP(t.p)})`;
+  afficherTableau("h4-tableau", ["En milliers de barils par jour", `Depuis ${debut.annee} (décide)`, `Depuis le sommet de ${h4.sommet_production.annee} (complément)`],
+    lignes.map(([cle, nom, d]) => [nom, pente(h4.tendances[cle], d), pente(h4.depuis_le_sommet[cle], d)]));
 }
 
 
 // --- Données et méthode ------------------------------------------------------------------------------------
 
-// Petites étiquettes, une par pays
-const etiquettes = (pays) => creer("ul", { class: "etiquettes" }, ...pays.map((p) => creer("li", {}, p.nom)));
-
 async function remplirDonnees() {
-  const [stats, pays, journal, h1, h2, h3] = (await Promise.all([
-    lireApi("/api/stats"), lireApi("/api/pays"), lireApi("/api/collecte/journal"),
-    lireApi("/api/hypotheses/h1"), lireApi("/api/hypotheses/h2"), lireApi("/api/hypotheses/h3"),
-  ])).map((reponse) => reponse.data);
-  const ecrireDate = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })
-    .replace(" ", "\u00a0");   // date et heure restent sur la même ligne
+  const stats = (await lireApi("/api/stats")).data;
+  const { lignes_collectees: l, derniere_collecte } = stats;
+  const jour = new Date(derniere_collecte).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  ecrireTexte("donnees-total", `${nombre(l.total)} données, collectées par nos scripts auprès de huit sources : ${nombre(l.prix_brent)} prix quotidiens du`
+    + ` Brent, ${nombre(l.mesures)} mesures annuelles, ${nombre(l.energie)} chiffres sur le pétrole et le gaz, et ${nombre(l.chiffres_wikipedia + l.evenements)}`
+    + ` informations lues sur Wikipédia. Dernière collecte : ${jour}.`);
 
-  ecrireTexte("donnees-total", `${nombre(stats.lignes_collectees.total)} données collectées auprès de cinq sources.`
-    + (stats.derniere_collecte ? ` Dernière collecte : ${ecrireDate(stats.derniere_collecte)}.` : ""));
+  const evenements = (await lireApi("/api/evenements")).data;
+  trouver("donnees-evenements").replaceChildren(creerTableau(["Année", "Événement", "Phrase trouvée sur Wikipédia", "Page"], evenements.map((e) =>
+    [e.annee, e.titre, creer("q", {}, e.preuve), creer("a", { class: "badge", href: e.source, "aria-label": `Ouvrir la page de Wikipédia sur l'événement de ${e.annee}` }, "Wikipédia")])));
 
-  // Le classement. La longue liste des non-producteurs est repliée.
-  const groupe = (statut) => pays.filter((p) => p.statut_producteur === statut);
-  const [historiques, nouveaux, autres] = ["historique", "nouveau", "non_producteur"].map(groupe);
-  const opep = pays.filter((p) => p.membre_opep);
-  const nbProducteurs = historiques.length + nouveaux.length;
-  afficherPerimetre("donnees", `les ${pays.length} pays d'Afrique, soit ${nbProducteurs} producteurs (${historiques.length}`
-    + ` historiques et ${nouveaux.length} nouveaux) et ${autres.length} non-producteurs, selon la règle donnée plus bas.`);
-  ecrireTexte("donnees-entrees", `Année où chaque nouveau producteur a franchi le seuil : ${await lireEntrees(pays)}.`);
-  trouver("donnees-pays").replaceChildren(creerTableau(["Groupe", "Nombre", "Pays"], [
-    [GROUPES.historique.nom, historiques.length, etiquettes(historiques)],
-    [GROUPES.nouveau.nom, nouveaux.length, etiquettes(nouveaux)],
-    [GROUPES.non_producteur.nom, autres.length,
-      creer("details", {}, creer("summary", {}, `Voir les ${autres.length} pays`), etiquettes(autres))],
-    ["Membres actuels de l'OPEP", opep.length, etiquettes(opep)],
-  ]));
-
-  // Pourquoi le nombre de pays change d'un onglet à l'autre
-  const producteursH2 = h2.pays.filter((p) => p.statut !== "non_producteur");
-  const avecPib = (liste) => liste.filter((p) => p.ecart_idh !== null).length;
-  const phrases = (...liste) => creer("div", {}, ...liste.map((phrase) => creer("p", {}, phrase)));   // une par ligne
-  trouver("donnees-effectifs").replaceChildren(creerTableau(["Onglet", "Pays étudiés", "Pourquoi"], [
-    ["Accueil", `${nbProducteurs} producteurs`, "Tous les producteurs."],
-    ["Explorer", `${pays.length} pays`, "Tous les pays d'Afrique."],
-    ["H1", `${h1.echantillon.producteurs.length} producteurs et ${h1.echantillon.non_producteurs.length} non-producteurs`,
-      phrases("Il faut 20 années de croissance connue.", "Un producteur doit aussi avoir 20 années au-dessus du seuil.",
-        `Ce ne sont pas les ${historiques.length} historiques : le Tchad en fait partie, le Soudan du Sud non.`)],
-    ["H2", `${h2.pays.length} pays, dont ${producteursH2.length} producteurs`,
-      phrases("L'IDH de la Somalie n'est publié que depuis 2022.",
-        `À revenu égal, il reste ${avecPib(h2.pays)} pays, dont ${avecPib(producteursH2)} producteurs.`,
-        "Le PIB par habitant manque pour le Soudan du Sud et l'Érythrée.")],
-    ["H3", `${nbProducteurs} producteurs`, phrases("Tous les producteurs.",
-      `Le graphique par pays a ${h3.pays.length} lignes, car les deux Soudans sont réunis.`)],
-  ]));
-
-  // Journal : le résultat en badge. Un message long tient sur une ligne, que l'on peut déplier.
-  const badge = (texte, classe) => creer("span", { class: "badge " + classe }, texte);
-  const resultats = {
-    succes: () => badge("✓ Réussi", "reussi"), erreur: () => badge("✕ Échec", "echec"), en_cours: () => badge("En cours", ""),
-  };
-  const message = (texte) => (texte === null || texte.length <= 60 ? texte
-    : creer("details", { class: "message" }, creer("summary", {}, texte)));
-  trouver("donnees-journal").replaceChildren(creerTableau(["Script", "Fin", "Résultat", "Lignes", "Message"],
-    journal.slice(0, 10).map((j) => [j.script, j.fin && ecrireDate(j.fin), resultats[j.statut](),
-      nombre(j.lignes_inserees), message(j.message)])));
+  const journal = (await lireApi("/api/collecte/journal")).data.slice(0, 16);
+  trouver("donnees-journal").replaceChildren(creerTableau(["Script", "Date", "Résultat", "Lignes", "Message"], journal.map((j) => {
+    const reussi = j.statut === "succes";
+    const date = new Date(j.debut).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    // Un long message tient sur une ligne ; un clic l'affiche en entier
+    return [j.script, date, creer("span", { class: "badge " + (reussi ? "reussi" : "echec") }, reussi ? "Réussi" : "Échec"),
+      nombre(j.lignes_inserees), creer("details", { class: "message" }, creer("summary", {}, j.message || "–"))];
+  })));
 }
 
-
-// --- Démarrage -------------------------------------------------------------------------------------------------
 
 afficherOnglet(false);

@@ -3,49 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Observatoire du pétrole en Afrique</title>
-  <meta name="description" content="Les pays africains producteurs profitent-ils vraiment de leur pétrole ? Données, graphiques et tests de trois hypothèses.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230b5d78'/%3E%3Cpath d='M12 4c3 4 5 6.500 5 9.500a5 5 0 0 1-10 0C7 10.500 9 8 12 4z' fill='white'/%3E%3C/svg%3E">
+  <title>Observatoire du pétrole en Algérie</title>
+  <meta name="description" content="L’Algérie est-elle prisonnière de son pétrole ? Données de 1970 à 2025, graphiques et tests de quatre hypothèses.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2300704f'/%3E%3Cpath d='M12 4c3 4 5 6.500 5 9.500a5 5 0 0 1-10 0C7 10.500 9 8 12 4z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <!-- defer : les scripts s'exécutent dans cet ordre, une fois la page lue -->
   <script defer src="{{ url_for('static', filename='js/api.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/graphiques_svg.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/accueil.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body>
   <a class="evitement" href="#contenu">Aller au contenu</a>
 
-  <!-- La barre reste en haut pendant le défilement. Sur un écran étroit, seuls les onglets restent visibles.
+  <!-- La barre reste en haut pendant le défilement.
        main.js ajoute aria-current="page" à l'onglet ouvert. -->
   <header class="barre">
-    <a class="marque" href="#accueil">Observatoire du pétrole en Afrique</a>
+    <a class="marque" href="#accueil">Observatoire du pétrole en Algérie</a>
     <nav aria-label="Rubriques">
       <a href="#accueil">Accueil</a>
       <a href="#explorer">Explorer</a>
-      <a href="#h1"><b>H1</b> Brent et croissance</a>
-      <a href="#h2"><b>H2</b> Rente et développement</a>
-      <a href="#h3"><b>H3</b> Anciens et nouveaux</a>
+      <a href="#h1"><b>H1</b> Économie</a>
+      <a href="#h2"><b>H2</b> Diversification</a>
+      <a href="#h3"><b>H3</b> Niveau de vie</a>
+      <a href="#h4"><b>H4</b> Pétrole à vendre</a>
       <a href="#donnees">Données et méthode</a>
     </nav>
   </header>
 
   <noscript><p class="page">Cette application a besoin de JavaScript pour afficher les données.</p></noscript>
 
-  <!-- Single Page App : une section par onglet, une seule visible à la fois (voir main.js).
-       Chaque section commence par une tête (la question, la réponse, les pays étudiés). -->
+  <!-- Single Page App : une section par onglet, une seule visible à la fois (voir main.js). -->
   <main id="contenu" tabindex="-1">
 
     <section id="page-accueil" hidden>
-      <div class="tete question">
-        <h1>Les pays africains producteurs profitent-&#8288;ils vraiment de leur pétrole&nbsp;?</h1>
-        <p class="chapeau" id="accueil-reponse"></p>
-        <p class="perimetre" id="accueil-perimetre"></p>
+      <!-- La surface du pétrole est la courbe du prix (voir accueil.js).
+           En dessous, quatre cadrans suivent l'année choisie. -->
+      <div class="nappe">
+        <div class="ciel">
+          <h1>L’Algérie est-&#8288;elle prisonnière de son pétrole&nbsp;?</h1>
+          <p class="chapeau" id="accueil-reponse"></p>
+        </div>
+        <div id="nappe-dessin"></div>
+        <div class="fond-nappe">
+          <div class="commande">
+            <label class="invisible" for="nappe-annee">Année affichée</label>
+            <input type="range" id="nappe-annee" min="1970" max="2025" value="2025" step="1">
+            <div class="decennies" id="nappe-decennies" aria-hidden="true"></div>
+          </div>
+          <div class="tableau-de-bord">
+            <div class="annee-lue">
+              <p id="nappe-chiffre"></p>
+              <p id="nappe-prix"></p>
+              <p id="nappe-texte"></p>
+              <button type="button" id="nappe-lecture"></button>
+            </div>
+            <div class="cadrans" id="nappe-cadrans"></div>
+          </div>
+        </div>
       </div>
+
       <div class="page">
-        <h2>Trois hypothèses testées</h2>
+        <h2>Quatre hypothèses, quatre réponses</h2>
         <ul class="reponses" id="accueil-hypotheses"></ul>
-        <h2>Le pétrole africain depuis 2000</h2>
-        <div id="accueil-graphique"></div>
+
+        <h2>Ce que pèse le pétrole</h2>
+        <div class="poids">
+          <div id="accueil-barils"></div>
+          <dl class="chiffres-cles" id="accueil-chiffres"></dl>
+        </div>
+
+        <h2>L’Algérie dans le monde</h2>
+        <p>Chaque trait est un pays, du premier au dernier. L’Algérie est en vert.</p>
+        <div class="rangs" id="accueil-rangs"></div>
+        <p class="source" id="accueil-source-rangs"></p>
         <p id="accueil-donnees"></p>
       </div>
     </section>
@@ -53,31 +84,22 @@
     <section id="page-explorer" hidden>
       <div class="tete">
         <h1>Explorer les données</h1>
-        <p class="chapeau">Choisissez une donnée, jusqu'à six pays et une période.</p>
-        <p class="perimetre" id="explorer-perimetre"></p>
+        <p class="chapeau">Choisissez un indicateur, comparez-le à un autre, et superposez le prix du pétrole.</p>
       </div>
       <div class="page">
-        <div class="fiche">
-          <form class="filtres" id="filtres">
-            <label>Donnée <select id="choix-indicateur"></select></label>
-            <label>Ajouter un pays <select id="choix-pays"></select></label>
-            <label>De <select id="choix-debut"></select></label>
-            <label>À <select id="choix-fin"></select></label>
-            <label>Affichage
-              <select id="choix-echelle">
-                <option value="valeurs">Valeurs</option>
-                <option value="base100">Base 100</option>
-              </select>
-            </label>
-            <button type="button" id="reinitialiser">Réinitialiser</button>
-          </form>
-          <p class="aide" id="periode-possible"></p>
-          <div class="selection">
-            <strong id="nb-pays" role="status"></strong>
-            <ul class="pays-choisis" id="pays-choisis" aria-label="Pays affichés"></ul>
-          </div>
-        </div>
+        <form class="fiche filtres" id="filtres">
+          <label>Indicateur <select id="choix-1"></select></label>
+          <label>Comparer avec <select id="choix-2"></select></label>
+          <label>De <select id="choix-debut"></select></label>
+          <label>À <select id="choix-fin"></select></label>
+          <label class="case"><input type="checkbox" id="choix-prix" checked> Prix du pétrole</label>
+          <label class="case"><input type="checkbox" id="choix-evenements" checked> Événements</label>
+          <button type="button" id="reinitialiser">Réinitialiser</button>
+          <p class="aide" id="explorer-periode" role="status"></p>
+        </form>
+        <h2 class="invisible">Graphique</h2>
         <div id="explorer-graphique" aria-live="polite"></div>
+        <h2>Le Brent, mois par mois</h2>
         <div id="explorer-brent"></div>
       </div>
     </section>
@@ -85,26 +107,40 @@
     <section id="page-h1" hidden>
       <div class="tete hypothese">
         <div>
-          <h1>La croissance des pays producteurs suit-&#8288;elle le prix du Brent&nbsp;?</h1>
+          <h1>Le prix du baril commande-&#8288;t-&#8288;il l’économie algérienne&nbsp;?</h1>
           <div id="h1-verdict"></div>
-          <p class="perimetre" id="h1-perimetre"></p>
         </div>
-        <div id="h1-duel" class="duel"></div>
+        <div class="preuve" id="h1-preuve"></div>
       </div>
       <div class="page">
         <div class="retenir">
           <h2>À retenir</h2>
-          <p>Si le pétrole tirait la croissance, le lien devrait être plus fort dans les pays qui en produisent. Or il ne l'est pas. Le Brent monte et baisse avec l'économie mondiale, et celle-ci touche tous les pays.</p>
+          <p>Le baril tient les comptes du pays avec l’étranger. Quand il monte, le solde courant et les réserves de change montent la même année. Mais cet argent ne se retrouve pas automatiquement dans la croissance, ni dans la valeur du dinar.</p>
         </div>
-        <h2>Le Brent et la croissance, année par année</h2>
-        <p>Pour comparer deux grandeurs très différentes sur un seul axe, chaque courbe montre l'écart à sa propre moyenne, en écarts-types. À 0, l'année est dans la moyenne.</p>
-        <div class="paire" id="h1-courbes"></div>
+        <h2>Le prix du pétrole face à l’économie</h2>
+        <fieldset class="onglets" id="h1-choix"><legend>Indicateur affiché</legend></fieldset>
+        <div id="h1-courbes"></div>
         <div id="h1-nuage"></div>
-        <h2>Pays par pays</h2>
-        <p id="h1-hasard"></p>
-        <div id="h1-pays"></div>
-        <h2>Le résultat tient-il si l'on change le calcul&nbsp;?</h2>
-        <div id="h1-verifications"></div>
+        <h2>Et si le baril bougeait&nbsp;?</h2>
+        <p id="h1-simulateur-texte"></p>
+        <div class="simulateur fiche">
+          <div class="reglage">
+            <label for="simulateur-prix">Variation du prix du baril en un an</label>
+            <output id="simulateur-valeur" for="simulateur-prix"></output>
+            <input type="range" id="simulateur-prix" step="1">
+            <p>Changement attendu du solde courant</p>
+            <p class="resultat" id="simulateur-resultat"></p>
+            <p id="simulateur-marge"></p>
+            <p class="aide" id="simulateur-reel"></p>
+          </div>
+          <div id="simulateur-nuage"></div>
+        </div>
+        <h2>Peut-on prévoir la croissance avec le seul prix&nbsp;?</h2>
+        <p id="h1-prevision-texte"></p>
+        <div id="h1-prevision"></div>
+        <h2>Les corrélations calculées</h2>
+        <div id="h1-tableau"></div>
+        <p class="aide">Les moitiés de période servent à voir si le lien est stable dans le temps. La dernière colonne compare les niveaux au lieu des variations&nbsp;: elle est trompeuse, car deux séries qui montent avec le temps semblent liées même sans rapport entre elles.</p>
         <h2>Limites</h2>
         <ul class="limites" id="h1-limites"></ul>
       </div>
@@ -113,25 +149,25 @@
     <section id="page-h2" hidden>
       <div class="tete hypothese">
         <div>
-          <h1>Une rente pétrolière élevée va-t-&#8288;elle avec un meilleur développement humain&nbsp;?</h1>
+          <h1>L’Algérie a-&#8288;t-&#8288;elle diversifié son économie&nbsp;?</h1>
           <div id="h2-verdict"></div>
-          <p class="perimetre" id="h2-perimetre"></p>
         </div>
-        <div id="h2-duel" class="duel"></div>
+        <div class="preuve" id="h2-preuve"></div>
       </div>
       <div class="page">
         <div class="retenir">
           <h2>À retenir</h2>
           <p id="h2-retenir"></p>
         </div>
-        <h2>Rente et IDH</h2>
-        <p>La rente pétrolière est la valeur du pétrole produit moins son coût de production, en pourcentage du PIB. L'indice de développement humain (IDH) combine la santé, l'éducation et le revenu, de 0 à 1.</p>
-        <div id="h2-nuage"></div>
-        <h2>À revenu égal</h2>
-        <p>Un pays riche a presque toujours un IDH plus élevé. Nous calculons donc l'IDH attendu pour le revenu de chaque pays, puis l'écart avec son IDH réel. Un écart négatif signifie que le revenu du pays ne se retrouve pas dans la santé et l'éducation.</p>
-        <div id="h2-ecarts"></div>
-        <h2>Les corrélations calculées</h2>
-        <div id="h2-correlations"></div>
+        <h2>Les exportations</h2>
+        <div id="h2-carburants"></div>
+        <h2>L’industrie et l’agriculture</h2>
+        <div id="h2-industrie"></div>
+        <h2>Décennie par décennie</h2>
+        <div class="paire">
+          <div id="h2-decennies-carburants"></div>
+          <div id="h2-decennies-industrie"></div>
+        </div>
         <h2>Limites</h2>
         <ul class="limites" id="h2-limites"></ul>
       </div>
@@ -140,38 +176,53 @@
     <section id="page-h3" hidden>
       <div class="tete hypothese">
         <div>
-          <h1>Les producteurs historiques perdent-&#8288;ils des parts face aux nouveaux&nbsp;?</h1>
+          <h1>Les chocs pétroliers touchent-&#8288;ils le niveau de vie des Algériens&nbsp;?</h1>
           <div id="h3-verdict"></div>
-          <p class="perimetre" id="h3-perimetre"></p>
         </div>
-        <div id="h3-duel" class="duel"></div>
+        <div class="preuve" id="h3-preuve"></div>
       </div>
       <div class="page">
         <div class="retenir">
           <h2>À retenir</h2>
-          <p id="h3-compensation"></p>
+          <p id="h3-retenir"></p>
         </div>
-        <h2>La production africaine depuis 2000</h2>
-        <p id="h3-entrees"></p>
-        <div class="paire">
-          <div id="h3-aires"></div>
-          <div id="h3-part"></div>
-        </div>
-        <p class="source">Les très petits producteurs, moins de 0,3&nbsp;% du total, sont seulement dans le tableau.</p>
-        <h2>Deux effets à ne pas confondre</h2>
-        <p>La part des historiques peut reculer parce que les nouveaux produisent plus, ou parce que les historiques produisent moins. Nous avons séparé ces deux effets, d'abord en volume, puis en points de part.</p>
-        <div id="h3-volumes"></div>
-        <div class="fiche">
-          <h3>En points de part&nbsp;: d'où vient la baisse des historiques</h3>
-          <p>Un signe moins fait baisser la part des historiques, un signe plus la fait monter. Les trois premières lignes s'additionnent pour donner le total.</p>
-          <div id="h3-effets"></div>
-        </div>
-        <h2>Pays par pays</h2>
-        <div id="h3-pays"></div>
-        <h2>Un choix de méthode</h2>
-        <p>Dans les données de l'EIA, la série du Tchad commence en 2003, celles du Niger et du Sénégal en 2004. Commencer une série ne veut pas dire produire&nbsp;: les premières lignes valent zéro au Niger et au Sénégal, et le Sénégal ne produit que depuis 2024. Nous comptons donc les années absentes comme une production nulle. La Banque mondiale le confirme&nbsp;: la rente pétrolière de ces pays y est de 0&nbsp;% du PIB. Les deux Soudans sont réunis, car l'EIA compte la production du Soudan du Sud dans celle du Soudan jusqu'en 2011.</p>
+        <h2>Soixante ans de PIB par habitant</h2>
+        <div id="h3-pib"></div>
+        <h2>Trois chocs, côte à côte</h2>
+        <p>Chaque courbe est centrée sur l’année du choc. La zone claire à gauche couvre les trois années d’avant, celle de droite les trois années d’après. Les trois graphiques ont la même échelle, qui ne part pas de zéro pour le PIB par habitant.</p>
+        <fieldset class="onglets" id="h3-choix"><legend>Mesure affichée</legend></fieldset>
+        <div class="trio" id="h3-chocs"></div>
+        <h2>Avant et après</h2>
+        <div id="h3-tableau"></div>
+        <p class="aide">Moyenne des trois années d’avant et des trois années d’après. L’écart est calculé avant l’arrondi.</p>
+        <h2>En complément, le développement humain</h2>
+        <div id="h3-idh"></div>
         <h2>Limites</h2>
         <ul class="limites" id="h3-limites"></ul>
+      </div>
+    </section>
+
+    <section id="page-h4" hidden>
+      <div class="tete hypothese">
+        <div>
+          <h1>L’Algérie a-&#8288;t-&#8288;elle de moins en moins de pétrole à vendre&nbsp;?</h1>
+          <div id="h4-verdict"></div>
+        </div>
+        <div class="preuve" id="h4-preuve"></div>
+      </div>
+      <div class="page">
+        <div class="retenir">
+          <h2>À retenir</h2>
+          <p id="h4-retenir"></p>
+        </div>
+        <h2>Ce que le pays produit, ce qu’il garde</h2>
+        <fieldset class="onglets" id="h4-choix"><legend>Énergie affichée</legend></fieldset>
+        <div id="h4-courbes"></div>
+        <div id="h4-part"></div>
+        <h2>Les tendances calculées</h2>
+        <div id="h4-tableau"></div>
+        <h2>Limites</h2>
+        <ul class="limites" id="h4-limites"></ul>
       </div>
     </section>
 
@@ -179,47 +230,62 @@
       <div class="tete">
         <h1>Données et méthode</h1>
         <p class="chapeau" id="donnees-total"></p>
-        <p class="perimetre" id="donnees-perimetre"></p>
       </div>
       <div class="page">
-        <h2>De la source à l'écran</h2>
-        <div class="fiche">
-          <ol class="chaine">
-            <li><strong>Collecter</strong> Cinq scripts Python interrogent deux API, lisent deux fichiers CSV et analysent trois pages de Wikipédia.</li>
-            <li><strong>Nettoyer</strong> Chaque script écarte les valeurs vides et relie chaque pays à son code ISO3.</li>
-            <li><strong>Enregistrer</strong> Les données vont dans MySQL. Relancer la collecte met à jour les lignes sans créer de doublon.</li>
-            <li><strong>Servir</strong> Une API REST écrite avec Flask calcule les hypothèses et renvoie du JSON.</li>
-            <li><strong>Afficher</strong> Cette page appelle l'API avec <code>fetch</code> et dessine les graphiques en SVG, sans bibliothèque.</li>
-          </ol>
-        </div>
+        <h2>De la source à l’écran</h2>
+        <ol class="chaine">
+          <li><strong>Collecter</strong> Huit scripts Python interrogent quatre API, lisent trois fichiers CSV et analysent onze pages de Wikipédia.</li>
+          <li><strong>Nettoyer</strong> Chaque script écarte les valeurs vides et les prévisions, et convertit les unités.</li>
+          <li><strong>Enregistrer</strong> Les données vont dans MySQL. Relancer la collecte met à jour les lignes sans créer de doublon.</li>
+          <li><strong>Servir</strong> Une API REST écrite avec Flask calcule les hypothèses et renvoie du JSON.</li>
+          <li><strong>Afficher</strong> Cette page appelle l’API avec <code>fetch</code> et dessine les graphiques en SVG, sans bibliothèque.</li>
+        </ol>
         <h2>Les sources</h2>
         <div class="tableau" tabindex="0" role="region" aria-label="Sources des données">
           <table>
             <thead><tr><th scope="col">Donnée</th><th scope="col">Source</th><th scope="col">Technique</th><th scope="col">Licence</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Rente pétrolière, croissance, PIB par habitant</th><td>Banque mondiale</td><td><a class="badge" href="https://data.worldbank.org/" aria-label="API, ouvrir le site de la Banque mondiale">API</a></td><td>CC BY 4.0</td></tr>
-              <tr><th scope="row">Production de pétrole brut</th><td>EIA</td><td><a class="badge" href="https://www.eia.gov/opendata/" aria-label="API, ouvrir le site de l'EIA">API</a></td><td>Domaine public</td></tr>
-              <tr><th scope="row">Prix quotidien du Brent</th><td>EIA, republié par DataHub</td><td><a class="badge" href="https://github.com/datasets/oil-prices" aria-label="CSV, ouvrir la page de DataHub">CSV</a></td><td>PDDL</td></tr>
+              <tr><th scope="row">Croissance, PIB par habitant, réserves, dinar, inflation, exportations, rentes</th><td>Banque mondiale</td><td><a class="badge" href="https://data.worldbank.org/country/algeria" aria-label="API, ouvrir le site de la Banque mondiale">API</a></td><td>CC BY 4.0</td></tr>
+              <tr><th scope="row">Solde courant, chômage</th><td>FMI, Perspectives de l’économie mondiale</td><td><a class="badge" href="https://www.imf.org/external/datamapper/profile/DZA" aria-label="API, ouvrir le site du FMI">API</a></td><td>Source à citer</td></tr>
+              <tr><th scope="row">Industrie manufacturière</th><td>ONU, comptes nationaux</td><td><a class="badge" href="https://unstats.un.org/unsd/snaama/" aria-label="API, ouvrir le site de l’ONU">API</a></td><td>Source à citer</td></tr>
+              <tr><th scope="row">Production et consommation de pétrole et de gaz</th><td>EIA</td><td><a class="badge" href="https://www.eia.gov/opendata/" aria-label="API, ouvrir le site de l’EIA">API</a></td><td>Domaine public</td></tr>
+              <tr><th scope="row">Prix quotidien du Brent, depuis 1987</th><td>EIA, republié par DataHub</td><td><a class="badge" href="https://github.com/datasets/oil-prices" aria-label="CSV, ouvrir la page de DataHub">CSV</a></td><td>PDDL</td></tr>
+              <tr><th scope="row">Prix annuel du pétrole, série longue</th><td>Energy Institute, republié par Our World in Data</td><td><a class="badge" href="https://ourworldindata.org/grapher/crude-oil-prices" aria-label="CSV, ouvrir la page de Our World in Data">CSV</a></td><td>CC BY 4.0</td></tr>
               <tr><th scope="row">Indice de développement humain</th><td>PNUD, rapport 2026</td><td><a class="badge" href="https://hdr.undp.org/" aria-label="CSV, ouvrir le site du PNUD">CSV</a></td><td>CC BY 3.0 IGO</td></tr>
-              <tr><th scope="row">Réserves, production récente, membres de l'OPEP</th><td>Wikipédia</td><td><a class="badge" href="https://en.wikipedia.org/wiki/List_of_countries_by_proven_oil_reserves" aria-label="Scraping, ouvrir la page de Wikipédia">Scraping</a></td><td>CC BY-SA 4.0</td></tr>
+              <tr><th scope="row">Rangs mondiaux, réserves, gisements, événements</th><td>Wikipédia</td><td><a class="badge" href="https://en.wikipedia.org/wiki/List_of_countries_by_oil_production" aria-label="Scraping, ouvrir une page de Wikipédia">Scraping</a></td><td>CC BY-SA 4.0</td></tr>
             </tbody>
           </table>
         </div>
-        <h2>Le classement des pays</h2>
-        <p>Les 54 pays d'Afrique sont classés par une seule règle. Un producteur extrait au moins 10 milliers de barils par jour en 2025. Il est « nouveau » s'il a franchi ce seuil pour la première fois à partir de 2000. Seule exception, le Soudan du Sud est classé parmi les historiques, car ses gisements produisaient déjà avant l'indépendance.</p>
-        <p id="donnees-entrees"></p>
-        <div id="donnees-pays"></div>
-        <h2>Combien de pays dans chaque onglet&nbsp;?</h2>
-        <p>La règle est toujours la même. Mais un calcul ne garde que les pays qui ont assez de données.</p>
-        <div id="donnees-effectifs"></div>
+        <h2>Comment nous décidons</h2>
+        <p>Les règles ont été écrites avant de lancer les calculs. Un verdict peut être «&nbsp;confirmée&nbsp;», «&nbsp;nuancée&nbsp;» ou «&nbsp;non confirmée&nbsp;». Nous n’écrivons jamais «&nbsp;rejetée&nbsp;», car ne pas trouver de lien ne prouve pas qu’il n’existe pas.</p>
+        <div class="tableau" tabindex="0" role="region" aria-label="Règles de décision">
+          <table>
+            <thead><tr><th scope="col">Hypothèse</th><th scope="col">Méthode</th><th scope="col">Confirmée si</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">H1, économie</th><td>Corrélation de Spearman entre la variation annuelle du prix et celle de quatre indicateurs, la même année puis un an après</td><td>Au moins trois indicateurs sur quatre suivent le baril (bon sens et p&nbsp;&lt;&nbsp;0,025)</td></tr>
+              <tr><th scope="row">H2, diversification</th><td>Moyenne par décennie et tendance dans le temps</td><td>Carburants au-dessus de 90&nbsp;% dans chaque décennie depuis 1980, et part de l’industrie sans progression</td></tr>
+              <tr><th scope="row">H3, niveau de vie</th><td>Moyenne des trois années d’avant et des trois années d’après chaque choc</td><td>Les trois chocs dégradent au moins deux mesures sur trois, et le recul dure au moins deux ans à chaque fois</td></tr>
+              <tr><th scope="row">H4, pétrole à vendre</th><td>Tendance dans le temps de la production, de la consommation et de la part exportable</td><td>Production sans hausse, consommation en hausse et part exportable en baisse</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>Trois séries écartées</h2>
+        <ul class="limites">
+          <li>L’industrie manufacturière de la Banque mondiale passe de 45,0&nbsp;% à 10,3&nbsp;% du PIB en un an, en 2001. C’est une rupture de la série, pas une vraie chute. Nous utilisons celle de l’ONU.</li>
+          <li>La production de brut seul de l’EIA oublie une partie du pétrole de 1992 à 2002. Nous utilisons le total des liquides, qui est continu.</li>
+          <li>Les réserves totales de change comptent l’or, dont la valeur suit le cours de l’or. Nous utilisons les réserves hors or.</li>
+        </ul>
+        <h2>Les événements affichés</h2>
+        <p>Chaque date est confirmée par une phrase de Wikipédia, que le script retrouve et enregistre.</p>
+        <div id="donnees-evenements"></div>
         <h2>Ce que ces données ne disent pas</h2>
         <ul class="limites">
           <li>Une corrélation ne prouve pas une cause.</li>
-          <li>Ce sont des moyennes nationales. Elles ne disent rien du partage des richesses à l'intérieur d'un pays.</li>
-          <li>La rente pétrolière est une estimation, pas une recette réellement encaissée par l'État.</li>
+          <li>Ce sont des moyennes nationales. Elles ne disent rien des écarts entre les régions ou entre les ménages.</li>
+          <li>La rente pétrolière est une estimation de la Banque mondiale, pas une recette encaissée par l’État.</li>
         </ul>
         <h2>Journal des collectes</h2>
-        <p>Chaque exécution d'un script est notée, y compris ses échecs. Voici les dix dernières.</p>
+        <p>Chaque exécution d’un script est notée, y compris ses échecs. Voici les seize dernières.</p>
         <div id="donnees-journal"></div>
       </div>
     </section>
@@ -230,7 +296,7 @@
 
   <footer>
     <p>Mini-projet du module PRAVAN, USTHB</p>
-    <p>Données : Banque mondiale, EIA, DataHub, PNUD et Wikipédia</p>
+    <p>Données&nbsp;: Banque mondiale, FMI, ONU, EIA, Energy Institute, DataHub, PNUD et Wikipédia</p>
   </footer>
 </body>
 </html>
