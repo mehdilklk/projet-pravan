@@ -387,7 +387,7 @@ def calcul_h3(conn):
         "series": {"pib_par_habitant": en_points(pib), "idh": en_points(idh)},
         "limites": [
             "Trois chocs ne suffisent pas pour un test statistique : nous décrivons ce qui s'est passé.",
-            "En 2020, l'effet du pétrole se mélange à celui du confinement.",
+            "En 2020, l'effet du pétrole se mélange à celui du confinement, et le prix du baril a dépassé dès 2021 son niveau d'avant.",
             "Les chiffres du chômage des années 1980 sont des estimations.",
             "D'autres causes ont pu jouer après chaque choc, comme la crise politique des années 1990.",
         ] + faibles,

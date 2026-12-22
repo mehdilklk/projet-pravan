@@ -173,7 +173,7 @@ Trois verdicts sont possibles : **confirmée**, **nuancée** ou **non confirmée
 - **Un choc « touche le niveau de vie »** si au moins 2 indicateurs sur 3 se dégradent : PIB par habitant plus bas, chômage plus haut, inflation plus haute.
 - **Confirmée** si les trois chocs touchent le niveau de vie et si le recul du PIB par habitant dure au moins 2 ans à chaque fois. **Nuancée** si c'est vrai pour une partie des chocs. **Non confirmée** si aucun choc ne le touche.
 - **Graphiques :** une petite courbe par choc, centrée sur l'année du choc ; IDH en complément.
-- **Limites :** trois chocs ne suffisent pas pour un test statistique, nous décrivons donc ce qui s'est passé. En 2020, l'effet du pétrole se mélange à celui du confinement. Les chiffres du chômage des années 1980 sont des estimations.
+- **Limites :** trois chocs ne suffisent pas pour un test statistique, nous décrivons donc ce qui s'est passé. En 2020, l'effet du pétrole se mélange à celui du confinement, et le prix du baril a dépassé dès 2021 son niveau d'avant. Les chiffres du chômage des années 1980 sont des estimations.
 
 ### H4 (complément) : moins de pétrole à vendre
 
