@@ -162,7 +162,7 @@ Trois verdicts sont possibles : **confirmée**, **nuancée** ou **non confirmée
 > Après chaque chute forte du prix (1986, 2014, 2020), le PIB par habitant, le chômage et l'inflation se dégradent, et le recul dure plusieurs années.
 
 - **Variables :** PIB par habitant en dollars constants, taux de chômage, inflation.
-- **Méthode :** étude d'événements. Pour chaque choc, nous comparons la moyenne des 3 années avant et celle des 3 années après, sans l'année du choc. La durée du recul est le nombre d'années avant que le PIB par habitant retrouve sa moyenne d'avant le choc.
+- **Méthode :** étude d'événements. Pour chaque choc, nous comparons la moyenne des 3 années avant et celle des 3 années après, sans l'année du choc. Le recul commence si le PIB par habitant passe sous sa moyenne d'avant le choc, l'année du choc ou dans les 3 années suivantes. Sa durée est le nombre d'années passées sous cette moyenne avant de la retrouver.
 
 | Choc | Avant | Après | Source du chômage |
 |---|---|---|---|
