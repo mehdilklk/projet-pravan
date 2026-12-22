@@ -66,7 +66,7 @@ EVENEMENTS = [
 def texte(element):
     """Texte d'un élément HTML, sans les notes [1] et avec des espaces simples."""
     contenu = re.sub(r"\[[^\]]*\]", "", element.get_text(" ", strip=True))
-    contenu = re.sub(r"\s+", " ", contenu).replace("’", "'").strip()
+    contenu = re.sub(r"\s+", " ", contenu).replace("’", "'").replace("l' ", "l'").strip()
     return re.sub(r" ([.,;)])", r"\1", contenu)
 
 
@@ -139,7 +139,7 @@ def trouver_phrase(page, annee, mots):
     for bloc in page.select("#mw-content-text p, #mw-content-text li"):
         for phrase in re.split(r"(?<=[.!?]) (?=[A-ZÀÉ])", texte(bloc)):
             if str(annee) in phrase and mots.lower() in phrase.lower():
-                return phrase
+                return phrase.rstrip(" ;")
     raise RuntimeError(f"{annee} : phrase introuvable (« {mots} »), la page a changé")
 
 
