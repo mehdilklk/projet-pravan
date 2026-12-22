@@ -1,6 +1,6 @@
-# Observatoire du pétrole en Afrique
+# Observatoire du pétrole en Algérie
 
-**Les pays africains producteurs profitent-ils vraiment de leur pétrole ?** Cette application web répond à partir de 23 022 données collectées auprès de cinq sources. En bref : nos données ne le montrent pas.
+**L'Algérie est-elle prisonnière de son pétrole ?** Cette application web répond à partir de 10 237 données sur le pays, collectées auprès de huit sources. En bref : ses comptes avec l'étranger suivent le prix du baril, mais nos données ne montrent pas que sa croissance le suive.
 
 ![Page d'accueil de l'application](docs/captures/1_accueil.png)
 
@@ -8,10 +8,14 @@
 
 Mini-projet universitaire (USTHB) : construire un observatoire de données sur le web, de la collecte à l'affichage, et tester au moins trois hypothèses. L'énoncé est dans le [dépôt du module](https://github.com/usthb-boubenia/bg_2026_miniprojet).
 
+Problématique : dans quelle mesure le prix du baril dicte-t-il l'économie et le niveau de vie des Algériens ? Nous suivons l'Algérie seule, année par année, en général de 1970 à 2025.
+
 Livrables :
 
 - l'application web, dans ce dépôt ;
 - le rapport : [Word](docs/rapport.docx) ou [PDF](docs/rapport.pdf).
+
+Une première version, qui comparait les pays africains, reste consultable sous le tag [`v1-afrique`](https://github.com/mehdilklk/projet-pravan/tree/v1-afrique).
 
 ## Module concerné
 
@@ -29,68 +33,75 @@ PRAVAN
 | Concept | Sens |
 |---|---|
 | Brent | Pétrole de la mer du Nord, dont le prix sert de référence mondiale |
+| Solde courant | Ce que le pays gagne à l'étranger moins ce qu'il y dépense, en % du PIB |
+| Réserves de change | Monnaies étrangères gardées par la banque centrale, pour payer les importations. Nous ne comptons pas l'or |
 | Rente pétrolière | Valeur du pétrole produit moins son coût de production, en % du PIB |
-| IDH | Indice de développement humain, de 0 à 1 : santé, éducation, revenu |
-| Producteur | Pays qui extrait au moins 10 000 barils par jour en 2025 (18 pays sur 54) |
-| Nouveau producteur | Producteur qui a franchi ce seuil pour la première fois à partir de 2000 : Tchad, Ghana, Niger, Sénégal |
+| Diversification | Fait de vendre et de produire autre chose que des hydrocarbures |
+| Choc pétrolier | Changement brutal du prix. Nous étudions trois chutes : 1986, 2014 et 2020 |
+| Part exportable | Part de la production de pétrole qui reste après la consommation du pays |
 | Corrélation de Spearman | Mesure, de −1 à 1, si deux grandeurs montent et descendent ensemble |
-| p-value | Probabilité d'obtenir un lien aussi fort par hasard. Sous 5 %, le lien est dit significatif |
-
-Le Soudan du Sud est classé parmi les historiques, car ses gisements produisaient déjà avant son indépendance.
+| p-value | Probabilité de trouver un lien au moins aussi fort par hasard, s'il n'y en avait aucun |
 
 ## Questions d'analyse
 
-1. **H1, Brent et croissance** : la croissance des producteurs suit-elle le prix du Brent ?
-2. **H2, rente et développement humain** : une rente pétrolière élevée va-t-elle avec un meilleur développement humain ?
-3. **H3, anciens et nouveaux** : les producteurs historiques perdent-ils des parts face aux nouveaux ?
+1. **H1, économie** : les variations du prix du baril se retrouvent-elles dans la croissance, les réserves de change, le solde courant et la valeur du dinar ?
+2. **H2, diversification** : les hydrocarbures dominent-ils toujours les exportations, et l'industrie progresse-t-elle ?
+3. **H3, niveau de vie** : après les chocs de 1986, 2014 et 2020, le PIB par habitant, le chômage et l'inflation se dégradent-ils, et pendant combien de temps ?
+4. **H4, pétrole à vendre** : la consommation du pays réduit-elle la part exportable de sa production ?
 
 Les critères de décision ont été fixés avant les calculs : voir [sources et hypothèses](docs/sources_et_hypotheses.md).
 
 ## Chaîne de collecte
 
 ```
-      API                      FICHIERS CSV               WEB SCRAPING
-  Banque mondiale            Brent (DataHub)               Wikipédia
-       EIA                     IDH (PNUD)               (3 pages HTML)
-        |                          |                          |
-        +--------------------------+--------------------------+
-                                   |
-                        collecte/  (scripts Python)
-               lecture, nettoyage, code ISO3 de chaque pays
-                                   |
-                        MySQL  (observatoire_petrole)
-                  données, contrôles, journal des collectes
-                                   |
-                   analyse/hypotheses.py  (H1, H2, H3)
-                                   |
-                        app/app.py  (API REST Flask)
-                                   |  JSON
-                        page web  (fetch, SVG natif)
+          API                    FICHIERS CSV              WEB SCRAPING
+    Banque mondiale            Brent (DataHub)               Wikipédia
+     FMI, ONU, EIA         prix long (Our World in Data)    (11 pages)
+                                IDH (PNUD)
+           |                         |                          |
+           +-------------------------+--------------------------+
+                                     |
+                          collecte/  (scripts Python)
+              nettoyage, unités, prévisions et valeurs vides écartées
+                                     |
+                         MySQL  (observatoire_algerie)
+                   données, contrôles, journal des collectes
+                                     |
+                   analyse/hypotheses.py  (H1, H2, H3, H4)
+                                     |
+                         app/app.py  (API REST Flask)
+                                     |  JSON
+                         page web  (fetch, SVG natif)
 ```
 
 | Source | Technique | Données | Lignes |
 |---|---|---|---:|
-| [Banque mondiale](https://data.worldbank.org/) | API | Rente pétrolière, croissance, PIB par habitant | 10 531 |
-| [EIA](https://www.eia.gov/opendata/) | API | Production de pétrole brut par pays | 1 563 |
-| [DataHub](https://github.com/datasets/oil-prices) | CSV | Prix quotidien du Brent (données de l'EIA) | 9 152 |
-| [PNUD](https://hdr.undp.org/) | CSV | Indice de développement humain | 1 723 |
-| [Wikipédia](https://en.wikipedia.org/wiki/List_of_countries_by_proven_oil_reserves) | Web scraping | Réserves, production récente, membres de l'OPEP | 53 |
+| [Banque mondiale](https://data.worldbank.org/country/algeria) | API | Croissance, PIB par habitant, réserves, dinar, inflation, exportations, rentes | 598 |
+| [FMI](https://www.imf.org/external/datamapper/profile/DZA) | API | Solde courant, chômage | 86 |
+| [ONU](https://unstats.un.org/unsd/snaama/) | API | Industrie manufacturière, depuis 1970 | 55 |
+| [EIA](https://www.eia.gov/opendata/) | API | Pétrole et gaz : production, consommation, exportations | 227 |
+| [DataHub](https://github.com/datasets/oil-prices) | CSV | Prix quotidien du Brent, depuis 1987 | 9 152 |
+| [Our World in Data](https://ourworldindata.org/grapher/crude-oil-prices) | CSV | Prix annuel du pétrole, depuis 1960 | 66 |
+| [PNUD](https://hdr.undp.org/) | CSV | Indice de développement humain | 36 |
+| [Wikipédia](https://en.wikipedia.org/wiki/List_of_countries_by_oil_production) | Web scraping | Rangs mondiaux, réserves, gisements, événements | 17 |
 
-Relancer la collecte met les données à jour sans créer de doublon. Les problèmes trouvés dans les sources et nos choix sont expliqués dans [qualité des données](docs/qualite_donnees.md).
+Relancer la collecte met les données à jour sans créer de doublon. Trois séries trompeuses ont été repérées et remplacées : voir [qualité des données](docs/qualite_donnees.md).
 
-## Résultats
+## Résultats obtenus
 
 | Hypothèse | Résultat principal | Verdict |
 |---|---|---|
-| H1 | Corrélation avec le Brent de 0,38 pour les producteurs (p = 0,054), contre 0,51 pour les non-producteurs (p = 0,007) | **Non confirmée** |
-| H2 | À revenu égal, 4 pays à forte rente sur 8 ont un IDH plus bas que prévu, 4 un IDH plus haut | **Nuancée** |
-| H3 | La part des historiques passe de 99,7 % (2000-2002) à 94,2 % (2023-2025) | **Confirmée** |
+| H1, économie | 2 indicateurs sur 4 suivent le baril : le solde courant (+0,71) et les réserves de change (+0,38) | **Nuancée** |
+| H2, diversification | Les carburants font au moins 93 % des exportations dans chaque décennie depuis 1980 | **Confirmée** |
+| H3, niveau de vie | Le PIB par habitant reste 18 ans sous son niveau d'avant 1986, mais ne recule pas après 2014 | **Nuancée** |
+| H4, pétrole à vendre | La part exportable passe de 89 % (1980) à 66 % (2025) de la production | **Nuancée** |
 
-- **H1** : le lien n'est pas plus fort chez les producteurs, alors qu'il devrait l'être si le pétrole tirait leur croissance. Nous ne disons pas qu'il est plus faible, car l'écart entre les deux groupes n'est pas significatif (p = 0,53).
-- **H2** : le pétrole ne garantit pas un bon développement humain, mais il ne l'empêche pas non plus. L'Algérie fait mieux que prévu, le Tchad moins bien.
-- **H3** : la perte de parts vient surtout de la hausse des nouveaux. Mais depuis le sommet de 2008-2010, ils ne compensent que 8 % des volumes perdus par les historiques.
+- **H1** : pour la croissance (p = 0,082) et le dinar (p = 0,101), aucun lien n'est démontré. Un modèle qui prévoit la croissance avec le seul prix du baril se trompe plus (1,6 point) que la simple moyenne du passé (1,4 point).
+- **H2** : l'industrie manufacturière recule, de 11,8 % du PIB en 1970 à 9,5 % en 2024. L'agriculture progresse, de 11,1 % en 1999 à 14,5 % en 2025, mais presque sans effet sur les exportations.
+- **H3** : les trois chocs dégradent au moins deux mesures sur trois. La durée du recul, elle, change beaucoup : 18 ans après 1986, aucun recul après 2014, 4 ans après 2020.
+- **H4** : la consommation a été multipliée par 3,9 depuis 1980. L'hypothèse n'est que nuancée, car la production de 2025 reste plus haute que celle de 1980, malgré une baisse de 28 % depuis 2008.
 
-Une corrélation ne prouve pas une cause, et ces moyennes nationales ne disent rien du partage des richesses dans un pays.
+Une corrélation ne prouve pas une cause, et ces moyennes nationales ne disent rien des écarts entre les régions ou entre les ménages.
 
 ## Installation et lancement
 
@@ -112,7 +123,7 @@ Ouvrir MySQL avec `mysql -u root -p`, puis lancer ces deux commandes en choisiss
 
 ```sql
 CREATE USER 'obs_scripts'@'localhost' IDENTIFIED BY 'votre_mot_de_passe';
-GRANT ALL PRIVILEGES ON observatoire_petrole.* TO 'obs_scripts'@'localhost';
+GRANT ALL PRIVILEGES ON observatoire_algerie.* TO 'obs_scripts'@'localhost';
 ```
 
 **3. Écrire la configuration**
@@ -130,7 +141,7 @@ mysql -u obs_scripts -p -e "source database/schema.sql"
 python collecte/run_all.py
 ```
 
-La collecte doit finir par « 5 sources sur 5 collectées ».
+La collecte doit finir par « 8 sources sur 8 collectées ».
 
 **5. Lancer l'application**
 
@@ -140,7 +151,7 @@ flask --app app/app.py run
 
 Ouvrir ensuite http://127.0.0.1:5000.
 
-Deux commandes utiles : `python -m analyse.hypotheses` affiche les résultats dans le terminal, et `mysql -u obs_scripts -p --table -e "source database/controles.sql" observatoire_petrole` contrôle la qualité des données.
+Deux commandes utiles : `python -m analyse.hypotheses` affiche les résultats dans le terminal, et `mysql -u obs_scripts -p --table -e "source database/controles.sql" observatoire_algerie` contrôle la qualité des données.
 
 ### Sous Linux ou macOS
 
@@ -152,19 +163,19 @@ Toutes les réponses sont en JSON : `{"data": …, "meta": …}`, ou `{"erreur":
 
 | Adresse | Contenu |
 |---|---|
-| `/api/pays` | Les 54 pays et leur groupe |
-| `/api/indicateurs` | Les indicateurs disponibles |
-| `/api/series?indicateur=IDH&pays=DZA,NGA&debut=2000&fin=2025` | Un indicateur, par pays et par année |
-| `/api/production?pays=DZA,NGA&debut=2000` | La production de pétrole brut |
-| `/api/brent?granularite=mensuelle` | Le prix du Brent |
-| `/api/hypotheses/h1`, `h2`, `h3` | Les résultats des trois analyses |
-| `/api/stats` | Le nombre de données et la dernière collecte |
+| `/api/indicateurs` | Les 16 indicateurs annuels disponibles |
+| `/api/series?indicateurs=IDH,PRIX_PETROLE&debut=1990&fin=2025` | Un ou plusieurs indicateurs, par année |
+| `/api/brent?granularite=mensuelle` | Le prix du Brent, par mois ou par an |
+| `/api/energie?produit=petrole&flux=production` | Le pétrole et le gaz : production, consommation, exportations |
+| `/api/evenements` | Les dix événements affichés sur les courbes |
+| `/api/hypotheses/h1`, `h2`, `h3`, `h4` | Les résultats des quatre analyses |
+| `/api/stats` | Les chiffres clés et le nombre de données |
 | `/api/collecte/journal` | Le journal des collectes |
 
 ## Organisation du dépôt
 
 ```
-analyse/    calcul des trois hypothèses
+analyse/    calcul des quatre hypothèses
 app/        API Flask et page web (HTML, CSS, JavaScript natif)
 collecte/   un script par source, et run_all.py pour tout lancer
 database/   création de la base et contrôles de qualité

@@ -187,7 +187,7 @@ Trois verdicts sont possibles : **confirmée**, **nuancée** ou **non confirmée
   2. celle de la consommation est positive et significative ;
   3. celle de la part exportable est négative et significative.
 - **Confirmée** si les trois conditions sont vraies, **nuancée** si une ou deux le sont, **non confirmée** si aucune ne l'est. Le même calcul depuis le sommet de la production est donné en complément, sans changer le verdict.
-- **Graphique :** deux courbes sur la même échelle, avec l'écart grisé. Le gaz est présenté de la même façon.
+- **Graphique :** deux courbes sur la même échelle, avec l'écart entre elles colorié. Le gaz est présenté de la même façon.
 - **Limite :** la part exportable est un maximum théorique, pas les exportations réelles.
 
 ## 4. Ce que les données ne permettent pas
